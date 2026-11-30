@@ -174,6 +174,47 @@ export function parenthesizeIfExpressions(file: lua.File): boolean {
   return changed
 }
 
+export function isConcat(expr: lua.Expression): expr is lua.BinaryExpression {
+  return lua.isBinaryExpression(expr) && expr.operator === lua.SyntaxKind.ConcatOperator
+}
+
+/**
+ * Rotate `(a .. b) .. c` into `a .. (b .. c)`. JS `+` and template literals
+ * nest to the left, but Lua's `..` is right-associative, so the right-nested
+ * tree prints with no parentheses and Luau compiles the whole chain to one
+ * CONCAT. Operands still run left to right. Both nodes are reused, so their
+ * source positions carry over.
+ *
+ * Regrouping is only safe for strings and numbers: a `__concat` metamethod
+ * would see different arguments. A rotation happens only when `isString`
+ * holds for both nodes, so a `..` from a `LuaConcat` extension call stays
+ * as written, and so does an explicit `lua.ParenthesizedExpression`.
+ */
+export function flattenConcatChains(
+  file: lua.File,
+  isString: (expr: lua.BinaryExpression) => boolean,
+): boolean {
+  let changed = false
+
+  walkExpressions(file, (expr) => {
+    if (!isConcat(expr) || !isString(expr)) {
+      return
+    }
+
+    while (isConcat(expr.left) && isString(expr.left)) {
+      const inner = expr.left
+
+      expr.left = inner.left
+      inner.left = inner.right
+      inner.right = expr.right
+      expr.right = inner
+      changed = true
+    }
+  })
+
+  return changed
+}
+
 /**
  * Collapse default-parameter nil-checks into `x = x or <literal>`.
  * Matches: if x == nil then x = <literal> end

@@ -281,6 +281,178 @@ describe("if-expression parentheses", () => {
   })
 })
 
+describe("flat string concatenation", () => {
+  const prelude =
+    "declare const a: string, b: string, c: string, d: string, n: number, m: number, ok: boolean, o: object, f: (s: string) => void;\n"
+
+  const plain = (code: string) => transpileSimple(prelude + code)
+  const optimized = (code: string) => transpileOptimized(prelude + code)
+
+  it("flattens a template literal on the default path", () => {
+    expect(plain("export const x = `x=${n},${a},${o},${m}!`")).toContain(
+      'x = "x=" .. tostring(n) .. "," .. a .. "," .. tostring(o) .. "," .. tostring(m) .. "!"',
+    )
+  })
+
+  it("flattens a template literal on the numericConcat path", () => {
+    expect(optimized("export const x = `x=${n},${a},${o},${m}!`")).toContain(
+      'x = "x=" .. n .. "," .. a .. "," .. tostring(o) .. "," .. m .. "!"',
+    )
+  })
+
+  it("flattens a + chain", () => {
+    expect(plain("export const x = a + b + c")).toContain("x = a .. b .. c\n")
+  })
+
+  it("flattens a + chain with numbers", () => {
+    expect(plain("export const x = a + n + m")).toContain("x = a .. tostring(n) .. tostring(m)\n")
+  })
+
+  it("flattens a chain that nests on both sides", () => {
+    expect(plain("export const x = a + (b + c) + d")).toContain("x = a .. b .. c .. d\n")
+    expect(plain("export const x = (a + b) + (c + d)")).toContain("x = a .. b .. c .. d\n")
+  })
+
+  it("flattens a chain in a call argument", () => {
+    expect(plain("f(a + b + c)")).toContain("f(a .. b .. c)")
+  })
+
+  it("flattens a template inside a template", () => {
+    expect(plain("export const x = `<${`${a}-${b}`}>${c}`")).toContain(
+      'x = "<" .. a .. "-" .. b .. ">" .. c\n',
+    )
+  })
+
+  it("leaves numeric addition inside a chain alone", () => {
+    expect(plain("export const x = a + (n + m) + b")).toContain("x = a .. tostring(n + m) .. b\n")
+    expect(plain("export const x = n + m + a")).toContain("x = tostring(n + m) .. a\n")
+    expect(optimized("export const x = `s${n + m}!`")).toContain('x = "s" .. n + m .. "!"\n')
+  })
+
+  it("keeps parentheses around lower-precedence operands", () => {
+    expect(plain("export const x = a + (b || c) + d")).toContain("x = a .. (b or c) .. d\n")
+    expect(plain("export const x = `${ok ? a : b}|${c}`")).toContain(
+      'x = (if ok then a else b) .. "|" .. c\n',
+    )
+  })
+
+  it("keeps parentheses around a chain used as an operand", () => {
+    expect(plain("export const x = (a + b + c).length")).toContain("x = #(a .. b .. c)\n")
+  })
+
+  it("leaves LuaConcat extension calls grouped as written", () => {
+    const lua = transpile(`
+      declare interface Rope { readonly rope: true }
+      declare const join: LuaConcat<Rope, Rope, Rope>
+      declare const show: LuaConcat<Rope, Rope, string>
+      declare const prepend: LuaConcat<string, Rope, Rope>
+      declare const p: Rope, q: Rope, r: Rope
+      declare const s: string, t: string
+      export const x1 = join(join(p, q), r)
+      export const x2 = show(p, q) + "!" + s
+      export const x3 = \`\${show(p, q)}!\${s}\`
+      export const x4 = prepend(s + t + "!", r)
+    `)
+
+    expect(lua).toContain("x1 = (p .. q) .. r\n")
+    expect(lua).toContain('x2 = (p .. q) .. "!" .. s\n')
+    expect(lua).toContain('x3 = (p .. q) .. "!" .. s\n')
+    expect(lua).toContain('x4 = (s .. t .. "!") .. r\n')
+  })
+
+  it.each([
+    ["default", {}],
+    ["numericConcat", { optimize: { numericConcat: true } }],
+  ] as [string, SluaPluginOptions][])(
+    "keeps operands mapped to their source lines (%s)",
+    (_, pluginOptions) => {
+      const source = [
+        "declare const alpha: string, beta: string, gamma: string",
+        "export const joined = alpha +",
+        "  beta +",
+        "  gamma",
+        "export const quoted = `[${alpha}",
+        "${beta}]`",
+      ].join("\n")
+
+      const { transpiledFiles } = tstl.transpileVirtualProject(
+        { "main.ts": source },
+        {
+          luaTarget: tstl.LuaTarget.Luau,
+          luaLibImport: tstl.LuaLibImportKind.None,
+          noHeader: true,
+          sourceMap: true,
+          luaPlugins: [{ plugin: createPlugin(pluginOptions) as tstl.Plugin }],
+        },
+      )
+
+      const file = transpiledFiles.find((f) => f.lua !== undefined)!
+      const lines = file.lua!.split("\n")
+      const mappings = decodeMappings(JSON.parse(file.luaSourceMap!).mappings)
+
+      const sourceLineOf = (generated: string, token: string) => {
+        const line = lines.findIndex((l) => l.includes(generated))
+        const column = lines[line].indexOf(token, lines[line].indexOf("="))
+
+        return mappings[line]?.find((segment) => segment.column === column)?.sourceLine
+      }
+
+      expect(lines).toContain("____exports.joined = alpha .. beta .. gamma")
+      expect(sourceLineOf("joined", "alpha")).toBe(1)
+      expect(sourceLineOf("joined", "beta")).toBe(2)
+      expect(sourceLineOf("joined", "gamma")).toBe(3)
+      expect(sourceLineOf("quoted", "alpha")).toBe(4)
+      expect(sourceLineOf("quoted", "beta")).toBe(5)
+    },
+  )
+})
+
+const BASE64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
+
+/** Decode source map `mappings` into segments per generated line (0-based). */
+function decodeMappings(mappings: string) {
+  const result: { column: number; sourceLine: number }[][] = []
+
+  let sourceLine = 0
+
+  for (const line of mappings.split(";")) {
+    const segments: { column: number; sourceLine: number }[] = []
+
+    let column = 0
+
+    for (const segment of line.split(",").filter((s) => s.length > 0)) {
+      const fields: number[] = []
+
+      let value = 0
+      let shift = 0
+
+      for (const char of segment) {
+        const digit = BASE64.indexOf(char)
+
+        value += (digit & 31) << shift
+        shift += 5
+
+        if ((digit & 32) === 0) {
+          fields.push(value & 1 ? -(value >> 1) : value >> 1)
+          value = 0
+          shift = 0
+        }
+      }
+
+      column += fields[0]
+
+      if (fields.length >= 4) {
+        sourceLine += fields[2]
+        segments.push({ column, sourceLine })
+      }
+    }
+
+    result.push(segments)
+  }
+
+  return result
+}
+
 describe("floor division", () => {
   it("translates Math.floor(a / b) to floor division operator", () => {
     const lua = transpileSimple("declare const a: number, b: number;\nconst x = Math.floor(a / b)")

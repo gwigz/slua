@@ -43,6 +43,8 @@ import {
   stripInternalJSDocTags,
   stripEmptyModuleBoilerplate,
   parenthesizeIfExpressions,
+  flattenConcatChains,
+  isConcat,
   collapseDefaultParamNilChecks,
   simplifyNegatedInequality,
   shortenTempNames,
@@ -76,6 +78,8 @@ function createPlugin(options: SluaPluginOptions = {}): tstl.Plugin {
   const defineMap: DefineMap = new Map(options.define ? Object.entries(options.define) : [])
   const foldedBitwiseComments = new Map<string, { value: number; source: string }[]>()
   const lualibFeatures = new Map<string, ReadonlySet<LuaLibFeature>>()
+  // `..` nodes known to join strings and numbers, which flattenConcatChains may regroup
+  const stringConcats = new WeakSet<tstl.BinaryExpression>()
 
   function recordFoldedComment(fileName: string, folded: { value: number; source: string }) {
     const arr = foldedBitwiseComments.get(fileName)
@@ -327,7 +331,13 @@ function createPlugin(options: SluaPluginOptions = {}): tstl.Plugin {
           return left
         }
 
-        return context.superTransformExpression(node)
+        const result = context.superTransformExpression(node)
+
+        if (op === ts.SyntaxKind.PlusToken && isConcat(result)) {
+          stringConcats.add(result)
+        }
+
+        return result
       },
 
       // Compound bitwise assignments used as statements (`a &= 3;`) are handled
@@ -526,7 +536,21 @@ function createPlugin(options: SluaPluginOptions = {}): tstl.Plugin {
 
       [ts.SyntaxKind.TemplateExpression]: (node: ts.TemplateExpression, context) => {
         if (!opt.numericConcat) {
-          return context.superTransformExpression(node)
+          const result = context.superTransformExpression(node)
+
+          // TSTL joins the parts left to right, one `..` per part after the first
+          const parts =
+            (node.head.text.length > 0 ? 1 : 0) +
+            node.templateSpans.reduce((n, span) => n + (span.literal.text.length > 0 ? 2 : 1), 0)
+
+          let spine = result
+
+          for (let i = 1; i < parts && isConcat(spine); i++) {
+            stringConcats.add(spine)
+            spine = spine.left
+          }
+
+          return result
         }
 
         const parts: tstl.Expression[] = []
@@ -555,9 +579,14 @@ function createPlugin(options: SluaPluginOptions = {}): tstl.Plugin {
           }
         }
 
-        return parts.reduce((prev, current) =>
-          tstl.createBinaryExpression(prev, current, tstl.SyntaxKind.ConcatOperator),
-        )
+        // Nest to the right, since `..` is right-associative
+        return parts.reduceRight((next, current) => {
+          const concat = tstl.createBinaryExpression(current, next, tstl.SyntaxKind.ConcatOperator)
+
+          stringConcats.add(concat)
+
+          return concat
+        })
       },
 
       // Collapse `() => fn()` to just `fn` when fn has zero parameters.
@@ -677,6 +706,7 @@ function createPlugin(options: SluaPluginOptions = {}): tstl.Plugin {
         // Always-on transforms
         dirty = stripInternalJSDocTags(file.luaAst) || dirty
         dirty = stripEmptyModuleBoilerplate(file.luaAst, file.sourceFiles) || dirty
+        dirty = flattenConcatChains(file.luaAst, (expr) => stringConcats.has(expr)) || dirty
         dirty = parenthesizeIfExpressions(file.luaAst) || dirty
 
         // Opt-in transforms

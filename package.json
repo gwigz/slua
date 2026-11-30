@@ -26,17 +26,17 @@
   "dependencies": {
     "@gwigz/tstl-bundle-flatten": "^1.4.1",
     "@typescript-to-lua/language-extensions": "^1.19.0",
-    "typescript-to-lua": "^1.37.1"
+    "typescript-to-lua": "^1.37.4"
   },
   "devDependencies": {
     "@changesets/changelog-github": "^1.0.1",
-    "@changesets/cli": "^3.0.3",
+    "@changesets/cli": "^3.1.0",
     "@stylistic/eslint-plugin": "^6.0.1",
-    "@types/bun": "^1.4.2",
+    "@types/bun": "^1.4.5",
     "husky": "^9.1.7",
     "oxfmt": "^0.79.0",
-    "oxlint": "^1.85.0",
-    "rollup": "^4.63.5",
+    "oxlint": "^1.96.0",
+    "rollup": "^4.69.1",
     "typescript": "6.0.3"
   },
   "patchedDependencies": {

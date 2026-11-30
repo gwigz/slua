@@ -1,5 +1,18 @@
 # @gwigz/slua-tstl-plugin
 
+## 1.11.0
+
+### Minor Changes
+
+- [#191](https://github.com/gwigz/slua/pull/191) [`1351506`](https://github.com/gwigz/slua/commit/1351506cf21e296969491ffb24039307a689690c) Thanks [@gwigz](https://github.com/gwigz)! - emit string concatenation flat: `+` chains and template literals print as `a .. b .. c` instead of `(a .. b) .. c`, which Luau compiles to one `CONCAT` and darklua parses without the nesting slowdown
+
+- [#173](https://github.com/gwigz/slua/pull/173) [`70442ca`](https://github.com/gwigz/slua/commit/70442ca9602e7185d4de3e18381c1ad734b38b07) Thanks [@gwigz](https://github.com/gwigz)! - rename camelCase ruleset dict keys to their snake_case lua keys, report keys that can't be renamed at compile time
+
+### Patch Changes
+
+- Updated dependencies [[`60d3cf0`](https://github.com/gwigz/slua/commit/60d3cf022d5c9a07463d030162dff673425ce571), [`70442ca`](https://github.com/gwigz/slua/commit/70442ca9602e7185d4de3e18381c1ad734b38b07), [`70442ca`](https://github.com/gwigz/slua/commit/70442ca9602e7185d4de3e18381c1ad734b38b07)]:
+  - @gwigz/slua-types@1.6.0
+
 ## 1.10.0
 
 ### Minor Changes

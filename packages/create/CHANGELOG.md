@@ -1,5 +1,11 @@
 # @gwigz/slua-create
 
+## 0.6.1
+
+### Patch Changes
+
+- [`28a2d45`](https://github.com/gwigz/slua/commit/28a2d4591afe641e42178cdc04d4b7d26432df69) Thanks [@gwigz](https://github.com/gwigz)! - new projects install tstl-bundle-flatten ^1.4.1, which no longer stalls shaking deeply nested concatenations
+
 ## 0.6.0
 
 ### Minor Changes

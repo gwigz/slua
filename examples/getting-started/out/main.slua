@@ -9,7 +9,7 @@ LLEvents:on(
             if key == owner then
                 ll.Say(
                     0,
-                    ("Hello secondlife:///app/agent/" .. tostring(key)) .. "/about!"
+                    "Hello secondlife:///app/agent/" .. tostring(key) .. "/about!"
                 )
                 return
             end

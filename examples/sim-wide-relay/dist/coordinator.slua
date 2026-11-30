@@ -328,7 +328,7 @@ end
 local function sign(payload, nonce, window)
 	local bucket = ll.GetUnixTime() // window
 
-	return (string.sub(ll.MD5String((bucket .. "|") .. payload, nonce), 1, 8) .. "|") .. payload
+	return string.sub(ll.MD5String(bucket .. "|" .. payload, nonce), 1, 8) .. "|" .. payload
 end
 
 local function verify(text, nonce, window)
@@ -341,9 +341,8 @@ local function verify(text, nonce, window)
 	local bucket = ll.GetUnixTime() // window
 
 	if
-		hash == string.sub(ll.MD5String((bucket .. "|") .. payload, nonce), 1, 8)
-		or hash
-			== string.sub(ll.MD5String((bucket - 1 .. "|") .. payload, nonce), 1, 8)
+		hash == string.sub(ll.MD5String(bucket .. "|" .. payload, nonce), 1, 8)
+		or hash == string.sub(ll.MD5String(bucket - 1 .. "|" .. payload, nonce), 1, 8)
 	then
 		return payload
 	end
@@ -359,7 +358,7 @@ local function rezBatched(count)
 	local remaining = count
 
 	local function rezBatch()
-		local startString = (((config.PRIVATE_CHANNEL .. "|") .. config.SIGN_NONCE) .. "|") .. config.SIGN_WINDOW
+		local startString = config.PRIVATE_CHANNEL .. "|" .. config.SIGN_NONCE .. "|" .. config.SIGN_WINDOW
 		local batch = math.min(config.REZ_BATCH_SIZE, remaining)
 
 		for _ = 1, batch do
@@ -414,7 +413,7 @@ local function assignListener(avatar)
 		ll.ReplaceSubString(
 			config.WELCOME_MESSAGE,
 			"{help}",
-			("secondlife:///app/chat/" .. commandChannel(key, config.SIGN_NONCE)) .. "/help",
+			"secondlife:///app/chat/" .. commandChannel(key, config.SIGN_NONCE) .. "/help",
 			1
 		)
 	)
@@ -451,9 +450,14 @@ local function updateDiagnostics()
 	local assigned = assignedCount()
 	local free = #freeListeners
 	local total = assigned + free
-	local text = (
-		((((("Sim-Wide Chat\n—\nPool: " .. total) .. "/") .. poolSize) .. "\nAssigned: ") .. assigned) .. " ⋅ Free: "
-	) .. free
+	local text = "Sim-Wide Chat\n—\nPool: "
+		.. total
+		.. "/"
+		.. poolSize
+		.. "\nAssigned: "
+		.. assigned
+		.. " ⋅ Free: "
+		.. free
 	local color = if free == 0 then vector.create(1, 0.3, 0.3) else vector.create(0.5, 1, 0.5)
 
 	ll.SetLinkPrimitiveParamsFast(LINK_THIS, { PRIM_TEXT, text, color, 1 })
@@ -576,7 +580,7 @@ local function startPool()
 
 	ll.SetLinkPrimitiveParamsFast(LINK_THIS, {
 		PRIM_TEXT,
-		("Sim-Wide Chat\n—\nRezzing " .. initialPool) .. " listeners...",
+		"Sim-Wide Chat\n—\nRezzing " .. initialPool .. " listeners...",
 		vector.create(1, 1, 0),
 		1,
 	})

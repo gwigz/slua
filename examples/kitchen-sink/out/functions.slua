@@ -32,7 +32,7 @@ local function createRepeater(channel, message)
         count = count + 1
         ll.Say(
             channel,
-            (("[" .. tostring(count)) .. "] ") .. message
+            "[" .. tostring(count) .. "] " .. message
         )
     end
 end

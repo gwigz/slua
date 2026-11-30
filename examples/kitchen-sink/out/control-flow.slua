@@ -3,7 +3,7 @@ local ____exports = {}
 --- for...of -- iterate arrays cleanly
 local names = {"Alice", "Bob", "Charlie"}
 for ____, name in ipairs(names) do
-    ll.Say(0, ("Hello " .. name) .. "!")
+    ll.Say(0, "Hello " .. name .. "!")
 end
 --- Nullish coalescing -- default values for null/undefined
 local userChannel = nil
@@ -20,7 +20,7 @@ end
 --- Type narrowing with truthiness
 local function greet(name)
     if name then
-        ll.Say(0, ("Hi " .. name) .. "!")
+        ll.Say(0, "Hi " .. name .. "!")
     else
         ll.Say(0, "Hi stranger!")
     end

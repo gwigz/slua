@@ -244,6 +244,18 @@ This applies when:
 - The callee is a simple identifier (not a method call)
 - The callee's type signature has zero parameters (so extra args from the caller are harmlessly ignored)
 
+### String concatenation
+
+JS `+` is left-associative, so TSTL nests `+` chains and template literals to the left: `` `${a}-${b}!` `` printed as `((a .. "-") .. b) .. "!"`. Lua's `..` is right-associative, so the plugin regroups each chain to the right. It prints without parentheses, and Luau compiles it to a single `CONCAT` instead of one per operator:
+
+| TypeScript           | Lua output             |
+| -------------------- | ---------------------- |
+| `a + b + c`          | `a .. b .. c`          |
+| `` `${a}-${b}!` ``   | `a .. "-" .. b .. "!"` |
+| `a + (b \|\| c) + d` | `a .. (b or c) .. d`   |
+
+Operands still run left to right. An operand that binds looser than `..`, like the `or` above, keeps its parentheses. So does a `..` from a `LuaConcat` extension call, since a `__concat` metamethod would see the regrouping.
+
 ## Optimizations
 
 Pass `optimize: true` to enable all optimizations, or pass an object to pick individual flags. All flags default to `false` when not specified.

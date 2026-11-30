@@ -152,7 +152,7 @@ local function describe()
     local glow = buffer.readu8(live, 3)
     local radius = buffer.readu8(live, 4)
 
-    return (state .. ". Brightness " .. tostring(intensity) .. "%, glow " .. tostring(glow) .. "%, radius " .. tostring(radius)) .. " m."
+    return state .. ". Brightness " .. tostring(intensity) .. "%, glow " .. tostring(glow) .. "%, radius " .. tostring(radius) .. " m."
 end
 
 local listener

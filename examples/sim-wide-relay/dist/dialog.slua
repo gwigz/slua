@@ -357,7 +357,7 @@ LLEvents:on("listen", function(channel, _name, id, text)
 
 	pending[avatarKey] = nil
 
-	ll.MessageLinked(LINK_THIS, 0, (entry.action .. " ") .. ll.StringTrim(text, STRING_TRIM), avatarKey)
+	ll.MessageLinked(LINK_THIS, 0, entry.action .. " " .. ll.StringTrim(text, STRING_TRIM), avatarKey)
 end)
 
 LLTimers:every(config.PENDING_TIMEOUT, cleanupStale)
@@ -393,7 +393,7 @@ end
 local function sign(payload, nonce, window)
 	local bucket = ll.GetUnixTime() // window
 
-	return (string.sub(ll.MD5String((bucket .. "|") .. payload, nonce), 1, 8) .. "|") .. payload
+	return string.sub(ll.MD5String(bucket .. "|" .. payload, nonce), 1, 8) .. "|" .. payload
 end
 
 local function verify(text, nonce, window)
@@ -406,9 +406,8 @@ local function verify(text, nonce, window)
 	local bucket = ll.GetUnixTime() // window
 
 	if
-		hash == string.sub(ll.MD5String((bucket .. "|") .. payload, nonce), 1, 8)
-		or hash
-			== string.sub(ll.MD5String((bucket - 1 .. "|") .. payload, nonce), 1, 8)
+		hash == string.sub(ll.MD5String(bucket .. "|" .. payload, nonce), 1, 8)
+		or hash == string.sub(ll.MD5String(bucket - 1 .. "|" .. payload, nonce), 1, 8)
 	then
 		return payload
 	end

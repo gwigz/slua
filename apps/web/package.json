@@ -37,7 +37,7 @@
   "devDependencies": {
     "@gwigz/slua-modules": "workspace:*",
     "@gwigz/slua-tstl-plugin": "workspace:*",
-    "@gwigz/tstl-bundle-flatten": "^1.0.0",
+    "@gwigz/tstl-bundle-flatten": "^1.4.1",
     "@tailwindcss/postcss": "^4.2.2",
     "@types/mdx": "^2.0.13",
     "@types/node": "^26.1.0",

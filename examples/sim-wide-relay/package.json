@@ -10,7 +10,7 @@
     "@gwigz/slua-modules": "workspace:*",
     "@gwigz/slua-tstl-plugin": "workspace:*",
     "@gwigz/slua-types": "workspace:*",
-    "@gwigz/tstl-bundle-flatten": "^1.0.0",
+    "@gwigz/tstl-bundle-flatten": "^1.4.1",
     "@johnnymorganz/stylua-bin": "^2.4.0",
     "@types/node": "^26.1.0",
     "@typescript-to-lua/language-extensions": "^1.19.0",

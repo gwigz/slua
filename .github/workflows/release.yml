@@ -14,11 +14,11 @@ jobs:
       pull-requests: write
       id-token: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           submodules: true
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with:
           node-version: "24"
           registry-url: "https://registry.npmjs.org"
@@ -30,6 +30,7 @@ jobs:
       - run: bun run build
 
       - uses: changesets/action@v1
+        id: changesets
         with:
           title: "chore: version packages"
           commit: "chore: version packages"
@@ -38,3 +39,11 @@ jobs:
         env:
           NPM_CONFIG_PROVENANCE: "true"
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      # changesets/action@v1 misses the tags @changesets/cli 3 makes, so push them and
+      # release each from its changelog here.
+      - name: Push tags and create releases
+        if: steps.changesets.outputs.hasChangesets == 'false'
+        run: bun scripts/release-tags.ts
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

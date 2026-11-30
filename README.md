@@ -129,7 +129,7 @@ LLEvents:on("touch_start", function(events)
         local key = event:getKey()
 
         if key == owner then
-            ll.Say(0, ("Hello secondlife:///app/agent/" .. tostring(key)) .. "/about!")
+            ll.Say(0, "Hello secondlife:///app/agent/" .. tostring(key) .. "/about!")
 
             return
         end

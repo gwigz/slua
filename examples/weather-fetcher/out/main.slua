@@ -23,7 +23,7 @@ local state = RequestState.Idle
 local pendingRequest
 local lastWeather
 local function formatWeather(weather)
-    return (((((((weather.location .. ": ") .. weather.condition) .. "\n") .. weather.temperature) .. " | Humidity ") .. weather.humidity) .. "\nWind ") .. weather.wind
+    return weather.location .. ": " .. weather.condition .. "\n" .. weather.temperature .. " | Humidity " .. weather.humidity .. "\nWind " .. weather.wind
 end
 local function setFloatText(text, color, alpha)
     ll.SetLinkPrimitiveParamsFast(LINK_THIS, {PRIM_TEXT, text, color, alpha})
@@ -73,7 +73,7 @@ local function fetchWeather()
     if state == RequestState.Pending then
         return
     end
-    local url = ((((apiUrl .. "/") .. location) .. "?format=") .. format) .. "&u"
+    local url = apiUrl .. "/" .. location .. "?format=" .. format .. "&u"
     state = RequestState.Pending
     pendingRequest = makeGetRequest(url)
     updateHoverText()
@@ -124,7 +124,7 @@ LLEvents:on(
             if ____cond18 then
                 do
                     local temp = lastWeather and lastWeather.temperature or "N/A"
-                    ll.Say(chatChannel, (("State: " .. RequestState[state]) .. ", last temp: ") .. temp)
+                    ll.Say(chatChannel, "State: " .. RequestState[state] .. ", last temp: " .. temp)
                     break
                 end
             end

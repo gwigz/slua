@@ -319,7 +319,7 @@ end
 local function sign(payload, nonce, window)
 	local bucket = ll.GetUnixTime() // window
 
-	return (string.sub(ll.MD5String((bucket .. "|") .. payload, nonce), 1, 8) .. "|") .. payload
+	return string.sub(ll.MD5String(bucket .. "|" .. payload, nonce), 1, 8) .. "|" .. payload
 end
 
 local function verify(text, nonce, window)
@@ -332,9 +332,8 @@ local function verify(text, nonce, window)
 	local bucket = ll.GetUnixTime() // window
 
 	if
-		hash == string.sub(ll.MD5String((bucket .. "|") .. payload, nonce), 1, 8)
-		or hash
-			== string.sub(ll.MD5String((bucket - 1 .. "|") .. payload, nonce), 1, 8)
+		hash == string.sub(ll.MD5String(bucket .. "|" .. payload, nonce), 1, 8)
+		or hash == string.sub(ll.MD5String(bucket - 1 .. "|" .. payload, nonce), 1, 8)
 	then
 		return payload
 	end
@@ -358,7 +357,7 @@ local SAY_RANGE = tonumber(ll.GetEnv("chat_range"))
 local owner = ll.GetOwner()
 
 local function profileLink(key)
-	return ("secondlife:///app/agent/" .. key) .. "/inspect"
+	return "secondlife:///app/agent/" .. key .. "/inspect"
 end
 
 --- Extract a UUID from a raw key or secondlife:///app/agent/<UUID>/... URI
@@ -389,14 +388,14 @@ local function formatRelayMessage(speakerId, message)
 	local link = profileLink(speakerId)
 
 	if string.sub(message, 1, 4) == "/me'" then
-		return ("/me " .. link) .. string.sub(message, 4)
+		return "/me " .. link .. string.sub(message, 4)
 	end
 
 	if string.sub(message, 1, 4) == "/me " then
-		return (("/me " .. link) .. " ") .. string.sub(message, 5)
+		return "/me " .. link .. " " .. string.sub(message, 5)
 	end
 
-	return (("/me " .. link) .. ": ") .. message
+	return "/me " .. link .. ": " .. message
 end
 
 local function getBlockList(avatarKey)
@@ -430,15 +429,17 @@ local function handleCommand(avatarId, text)
 
 		sendCommandResponse(
 			avatarId,
-			(
-				(
-					("Sim-Wide Chat Commands:\n" .. ("  [secondlife:///app/chat/" .. ch) .. "/block Block avatar]\n")
-					.. ("  [secondlife:///app/chat/" .. ch)
-					.. "/unblock Unblock avatar]\n"
-				)
-				.. ("  [secondlife:///app/chat/" .. ch)
+			"Sim-Wide Chat Commands:\n"
+				.. "  [secondlife:///app/chat/"
+				.. ch
+				.. "/block Block avatar]\n"
+				.. "  [secondlife:///app/chat/"
+				.. ch
+				.. "/unblock Unblock avatar]\n"
+				.. "  [secondlife:///app/chat/"
+				.. ch
 				.. "/blocked Show blocked list]\n"
-			) .. "Alternatively type in local chat: !block @mention / !unblock @mention (or UUID)"
+				.. "Alternatively type in local chat: !block @mention / !unblock @mention (or UUID)"
 		)
 
 		return
@@ -486,7 +487,7 @@ local function handleCommand(avatarId, text)
 		end
 
 		if #blocks >= config.MAX_BLOCKS then
-			sendCommandResponse(avatarId, ("Block list full (max " .. config.MAX_BLOCKS) .. "), unblock someone first")
+			sendCommandResponse(avatarId, "Block list full (max " .. config.MAX_BLOCKS .. "), unblock someone first")
 
 			return
 		end
@@ -564,7 +565,7 @@ local function relayToOutOfRange(speakerId, message)
 
 	local agents = ll.GetAgentList(AGENT_LIST_REGION, {})
 	local speakerKey = tostring(speakerId)
-	local relayText = (("RELAY|" .. speakerKey) .. "|") .. message
+	local relayText = "RELAY|" .. speakerKey .. "|" .. message
 
 	for ____, agent in ipairs(agents) do
 		if agent == speakerId then

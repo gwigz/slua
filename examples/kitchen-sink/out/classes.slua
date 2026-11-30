@@ -50,7 +50,7 @@ function Greeter.prototype.____constructor(self, channel, prefix)
     self.prefix = prefix
 end
 function Greeter.prototype.greet(self, name)
-    ll.Say(self.channel, ((self.prefix .. ": Hello ") .. name) .. "!")
+    ll.Say(self.channel, self.prefix .. ": Hello " .. name .. "!")
 end
 function Greeter.prototype.getChannel(self)
     return self.channel
@@ -65,7 +65,7 @@ end
 function LoudGreeter.prototype.greet(self, name)
     ll.Shout(
         self:getChannel(),
-        ("HELLO " .. name) .. "!!!"
+        "HELLO " .. name .. "!!!"
     )
 end
 --- Static members

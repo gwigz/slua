@@ -47,7 +47,7 @@ local values = __TS__ObjectValues(config)
 for ____, key in ipairs(__TS__ObjectKeys(config)) do
     ll.Say(
         0,
-        (key .. " = ") .. tostring(config[key])
+        key .. " = " .. tostring(config[key])
     )
 end
 --- Computed property names

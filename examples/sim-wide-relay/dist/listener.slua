@@ -320,7 +320,7 @@ end
 local function sign(payload, nonce, window)
 	local bucket = ll.GetUnixTime() // window
 
-	return (string.sub(ll.MD5String((bucket .. "|") .. payload, nonce), 1, 8) .. "|") .. payload
+	return string.sub(ll.MD5String(bucket .. "|" .. payload, nonce), 1, 8) .. "|" .. payload
 end
 
 local function verify(text, nonce, window)
@@ -333,9 +333,8 @@ local function verify(text, nonce, window)
 	local bucket = ll.GetUnixTime() // window
 
 	if
-		hash == string.sub(ll.MD5String((bucket .. "|") .. payload, nonce), 1, 8)
-		or hash
-			== string.sub(ll.MD5String((bucket - 1 .. "|") .. payload, nonce), 1, 8)
+		hash == string.sub(ll.MD5String(bucket .. "|" .. payload, nonce), 1, 8)
+		or hash == string.sub(ll.MD5String(bucket - 1 .. "|" .. payload, nonce), 1, 8)
 	then
 		return payload
 	end
@@ -479,7 +478,7 @@ function handleRelayedMessage(text)
 
 	local speakerId = string.sub(text, 7, 42)
 	local message = string.sub(text, 44)
-	local hash = (speakerId .. "|") .. message
+	local hash = speakerId .. "|" .. message
 
 	LLTimers:once(config.RELAY_DELAY, function()
 		if not assignedAvatar then
@@ -502,7 +501,7 @@ function handleRelayedMessage(text)
 			config.PRIVATE_CHANNEL,
 
 			sign(
-				(((("SAY|" .. tostring(assignedAvatar)) .. "|") .. speakerId) .. "|") .. message,
+				"SAY|" .. tostring(assignedAvatar) .. "|" .. speakerId .. "|" .. message,
 				config.SIGN_NONCE,
 				config.SIGN_WINDOW
 			)
@@ -533,7 +532,7 @@ recentCount = 0
 
 local function forwardCommand(avatar, text)
 	ll.RegionSay(config.PRIVATE_CHANNEL, sign(
-		(("CMD|" .. tostring(avatar)) .. "|") .. text,
+		"CMD|" .. tostring(avatar) .. "|" .. text,
 		config.SIGN_NONCE,
 		config.SIGN_WINDOW
 	))
@@ -578,7 +577,7 @@ LLEvents:on("listen", function(channel, _name, id, text)
 		end
 
 		ll.RegionSay(config.PRIVATE_CHANNEL, sign(
-			(("CHAT|" .. tostring(assignedAvatar)) .. "|") .. text,
+			"CHAT|" .. tostring(assignedAvatar) .. "|" .. text,
 			config.SIGN_NONCE,
 			config.SIGN_WINDOW
 		))
@@ -591,7 +590,7 @@ LLEvents:on("listen", function(channel, _name, id, text)
 		recentCount = 0
 	end
 
-	local hash = (tostring(id) .. "|") .. text
+	local hash = tostring(id) .. "|" .. text
 
 	if recentMessages[hash] == nil then
 		recentCount += 1

@@ -305,6 +305,21 @@ describe("loadConfig with lljson", () => {
     expect(config.CHANNEL).toBe(0)
   })
 
+  it("takes vector, rotation and key defaults", () => {
+    notecard("config.json", ['{"RADIUS": 4}'])
+
+    const config = {
+      SPAWN_POS: Vector.zero,
+      SPAWN_ROT: Quaternion.identity,
+      OWNER: NULL_KEY as UUID,
+      RADIUS: 10,
+    }
+
+    loadConfig("config.json", { config, type: "lljson" }, () => {})
+
+    expect(config.RADIUS).toBe(4)
+  })
+
   it("reports a notecard that isn't valid JSON", () => {
     notecard("config.json", ["{not json"])
 

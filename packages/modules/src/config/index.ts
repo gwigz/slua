@@ -27,8 +27,9 @@
  * - `string` plain text (yml: `\\n` is unescaped to newline)
  * - `number` parsed via `tonumber`
  * - `string[]` yml: comma-separated list, lljson: JSON array
+ * - `Vector`, `Quaternion`, `UUID` lljson only, which decodes them natively
  */
-export type ConfigValue = string | number | string[]
+export type ConfigValue = string | number | string[] | Vector | Quaternion | UUID
 
 /** A flat key-value config object where every value is a {@link ConfigValue}. */
 export type ConfigObject = Record<string, ConfigValue>

@@ -29,6 +29,7 @@ import {
 import { CALL_TRANSFORMS } from "./transforms.js"
 import { matchBuilderChain, emitBuilderChain } from "./builder-transform.js"
 import { matchOptionsCall, emitOptionsCall } from "./options-transform.js"
+import { createContinueVisitors } from "./continue.js"
 import { tryFoldBitwise } from "./fold-bitwise.js"
 import { createOptimizeTransforms, countFilterCalls, ALL_OPTIMIZE } from "./optimize.js"
 import {
@@ -101,6 +102,8 @@ function createPlugin(options: SluaPluginOptions = {}): tstl.Plugin {
 
   const plugin: tstl.Plugin = {
     visitors: {
+      ...createContinueVisitors(),
+
       [ts.SyntaxKind.Identifier]: (node: ts.Identifier, context) => {
         // TSTL transforms identifiers it synthesizes too; those have no parent or symbol
         if (

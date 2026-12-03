@@ -2385,3 +2385,93 @@ if (runtime) {
     expect(lua).toContain("if runtime then")
   })
 })
+
+describe("continue", () => {
+  const nativeContinue = /^\s*continue$/m
+
+  it("keeps the increment of a for loop", () => {
+    const lua = transpileSimple(`
+      for (let i = 0; i < 4; i++) {
+        if (i === 1) {
+          continue
+        }
+        print(i)
+      }
+    `)
+
+    expect(lua).not.toMatch(nativeContinue)
+    expect(lua).toMatch(/__continue\d+ = true\s+break/)
+    expect(lua).toMatch(/until true\s+if not __continue\d+ then\s+break\s+end[\s\S]*i = i \+ 1/)
+  })
+
+  it("keeps the condition of a do loop", () => {
+    const lua = transpileSimple(`
+      let j = 0
+      do {
+        j++
+        if (j === 2) {
+          continue
+        }
+        print(j)
+      } while (j < 4)
+    `)
+
+    expect(lua).not.toMatch(nativeContinue)
+    expect(lua).toMatch(/__continue\d+ = true\s+break/)
+  })
+
+  it("continues a for loop from inside a try", () => {
+    const lua = transpileSimple(`
+      for (let i = 0; i < 3; i++) {
+        try {
+          if (i === 1) {
+            continue
+          }
+          print(i)
+        } catch (error) {
+          print(error)
+        }
+      }
+    `)
+
+    expect(lua).not.toMatch(nativeContinue)
+    expect(lua).toMatch(/if ____hasContinued then\s+__continue\d+ = true\s+break\s+end/)
+  })
+
+  it("continues the loop, not the switch, from inside a switch", () => {
+    const lua = transpileSimple(`
+      let k = 0
+      while (k < 3) {
+        k++
+        switch (k) {
+          case 2:
+            continue
+          default:
+            print(k)
+        }
+        print("after", k)
+      }
+    `)
+
+    expect(lua).not.toMatch(nativeContinue)
+    expect(lua).toMatch(
+      /until true\s+if __continue\d+ then\s+break\s+end\s+print\([^)]*"after", k\)/,
+    )
+  })
+
+  it("keeps a native continue in a while loop", () => {
+    const lua = transpileSimple(`
+      let k = 0
+      while (k < 3) {
+        k++
+        if (k === 2) {
+          continue
+        }
+        print(k)
+      }
+    `)
+
+    expect(lua).toMatch(nativeContinue)
+    expect(lua).not.toContain("__continue")
+  })
+})

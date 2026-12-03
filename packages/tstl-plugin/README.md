@@ -147,7 +147,8 @@ SLua's `ll.*` functions use 1-based indexing (Lua convention), but TypeScript us
 | `ll.GetSubString("hello", i, j)` | `ll.GetSubString("hello", i + 1, j + 1)`                     |
 | `ll.ListFindList(a, b)`          | `____tmp = ll.ListFindList(a, b); ____tmp and (____tmp - 1)` |
 
-- **`@indexArg`** parameters get `+ 1` (constant-folded for literals)
+- **`@indexArg`** parameters get `+ 1` (constant-folded for literals). A negative literal or constant, such as `-1` for the last character, counts from the end in both bases and passes through unchanged. A computed index that may be negative still gets `+ 1`, so pass negatives as literals or constants.
+- **`DetectedEvent.index`** reads as 0-based (`event.index - 1`), whether read as `event.index`, `event?.index`, `event["index"]` or destructured into a `const` or a parameter. Passing one to an `@indexArg` emits the raw 1-based field.
 - **`@indexReturn`** wraps the result in a nil-safe `____tmp and (____tmp - 1)` expression
 - Functions without these tags (e.g. `ll.Say`) are left unchanged
 

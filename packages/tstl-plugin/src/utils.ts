@@ -250,10 +250,79 @@ export function isAnyType(expr: ts.Expression, checker: ts.TypeChecker) {
   return (checker.getTypeAtLocation(expr).flags & ts.TypeFlags.Any) !== 0
 }
 
-export function isDetectedEventType(expr: ts.Expression, checker: ts.TypeChecker) {
-  const type = checker.getTypeAtLocation(expr)
+export function isDetectedEventType(expr: ts.Node, checker: ts.TypeChecker) {
+  const type = checker.getNonNullableType(checker.getTypeAtLocation(expr))
 
   return type.symbol?.name === "DetectedEvent"
+}
+
+/**
+ * The `x - 1` nodes that turn a 1-based DetectedEvent index into a 0-based one.
+ * `@indexArg` adds the 1 back, so it unwraps these instead.
+ */
+export const detectedIndexAdjustments = new WeakSet<tstl.Node>()
+
+export function createDetectedIndexAdjustment(expression: tstl.Expression, node: ts.Node) {
+  const adjusted = tstl.createBinaryExpression(
+    expression,
+    tstl.createNumericLiteral(1),
+    tstl.SyntaxKind.SubtractionOperator,
+    node,
+  )
+
+  detectedIndexAdjustments.add(adjusted)
+
+  return adjusted
+}
+
+/** Returns true when `node` is `detectedEvent["index"]`. */
+export function isDetectedEventIndexAccess(
+  node: ts.ElementAccessExpression,
+  checker: ts.TypeChecker,
+) {
+  return (
+    ts.isStringLiteralLike(node.argumentExpression) &&
+    node.argumentExpression.text === "index" &&
+    isDetectedEventType(node.expression, checker)
+  )
+}
+
+/**
+ * Returns true when `identifier` reads a name destructured from a DetectedEvent's
+ * `index`, as in `const { index } = event` or `({ index }: DetectedEvent) => ...`.
+ * `let` and `var` bindings are left alone, since a write would need the opposite offset.
+ */
+export function isDetectedIndexBinding(identifier: ts.Identifier, checker: ts.TypeChecker) {
+  const parent = identifier.parent
+  const symbol =
+    ts.isShorthandPropertyAssignment(parent) && parent.name === identifier
+      ? checker.getShorthandAssignmentValueSymbol(parent)
+      : checker.getSymbolAtLocation(identifier)
+
+  const declaration = symbol?.valueDeclaration
+
+  if (
+    !declaration ||
+    !ts.isBindingElement(declaration) ||
+    declaration.name === identifier ||
+    !ts.isObjectBindingPattern(declaration.parent)
+  ) {
+    return false
+  }
+
+  const property = declaration.propertyName ?? declaration.name
+
+  if (!(ts.isIdentifier(property) || ts.isStringLiteral(property)) || property.text !== "index") {
+    return false
+  }
+
+  const root = ts.walkUpBindingElementsAndPatterns(declaration)
+
+  if (ts.isVariableDeclaration(root) && !(ts.getCombinedNodeFlags(root) & ts.NodeFlags.Const)) {
+    return false
+  }
+
+  return isDetectedEventType(declaration.parent, checker)
 }
 
 /**
@@ -677,21 +746,39 @@ export function adjustIndexArg(
     return tstl.createNumericLiteral(Number(arg.text) + 1)
   }
 
-  // DetectedEvent.index is already 1-based at runtime. The PropertyAccess
-  // visitor emits `- 1` to make it 0-based for TS, and @indexArg adds `+ 1`.
-  // These cancel out, so emit the raw property access directly.
-  if (ts.isPropertyAccessExpression(arg) && isDetectedEventIndex(arg, context.checker)) {
-    const obj = context.transformExpression(arg.expression)
+  const transformed = context.transformExpression(arg)
 
-    return tstl.createTableIndexExpression(obj, tstl.createStringLiteral("index"))
+  // ll index args count negatives from the end in both bases, so they pass through
+  if (isNegativeConstant(arg, context.checker)) {
+    return transformed
+  }
+
+  // A DetectedEvent index is already 1-based at runtime. Its read emits `- 1`
+  // to make it 0-based for TS, and @indexArg adds `+ 1`, so they cancel out.
+  if (tstl.isBinaryExpression(transformed) && detectedIndexAdjustments.has(transformed)) {
+    return transformed.left
   }
 
   return tstl.createBinaryExpression(
-    context.transformExpression(arg),
+    transformed,
     tstl.createNumericLiteral(1),
     tstl.SyntaxKind.AdditionOperator,
     arg,
   )
+}
+
+function isNegativeConstant(arg: ts.Expression, checker: ts.TypeChecker) {
+  if (
+    ts.isPrefixUnaryExpression(arg) &&
+    arg.operator === ts.SyntaxKind.MinusToken &&
+    ts.isNumericLiteral(arg.operand)
+  ) {
+    return true
+  }
+
+  const type = checker.getTypeAtLocation(arg)
+
+  return type.isNumberLiteral() && type.value < 0
 }
 
 /**

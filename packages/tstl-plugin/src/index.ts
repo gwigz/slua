@@ -19,7 +19,10 @@ import {
   emitChainedExtend,
   getLLIndexSemantics,
   emitLLIndexCall,
+  createDetectedIndexAdjustment,
   isDetectedEventIndex,
+  isDetectedEventIndexAccess,
+  isDetectedIndexBinding,
   createNamespacedCall,
   createStringFindCall,
 } from "./utils.js"
@@ -98,23 +101,33 @@ function createPlugin(options: SluaPluginOptions = {}): tstl.Plugin {
 
   const plugin: tstl.Plugin = {
     visitors: {
-      [ts.SyntaxKind.Identifier]:
-        defineMap.size > 0
-          ? (node: ts.Identifier, context) => {
-              const value = defineValueOf(node, defineMap, context.checker)
+      [ts.SyntaxKind.Identifier]: (node: ts.Identifier, context) => {
+        // TSTL transforms identifiers it synthesizes too; those have no parent or symbol
+        if (
+          !node.parent ||
+          (ts.isPropertyAccessExpression(node.parent) && node.parent.name === node)
+        ) {
+          return context.superTransformExpression(node)
+        }
 
-              // Property names (obj.CONFIG_X, { CONFIG_X: 1 }) resolve to other symbols,
-              // and a declaration's own name is never transformed as an expression
-              if (
-                value === undefined ||
-                (ts.isPropertyAccessExpression(node.parent) && node.parent.name === node)
-              ) {
-                return context.superTransformExpression(node)
-              }
+        // Property names ({ CONFIG_X: 1 }) resolve to other symbols, and a
+        // declaration's own name is never transformed as an expression
+        if (defineMap.size > 0) {
+          const value = defineValueOf(node, defineMap, context.checker)
 
-              return createDefineLiteral(value, node)
-            }
-          : undefined,
+          if (value !== undefined) {
+            return createDefineLiteral(value, node)
+          }
+        }
+
+        const result = context.superTransformExpression(node)
+
+        if (tstl.isIdentifier(result) && isDetectedIndexBinding(node, context.checker)) {
+          return createDetectedIndexAdjustment(result, node)
+        }
+
+        return result
+      },
 
       [ts.SyntaxKind.IfStatement]:
         defineMap.size > 0
@@ -185,8 +198,8 @@ function createPlugin(options: SluaPluginOptions = {}): tstl.Plugin {
 
         renameObjectLiteralKeys(node, result, context.checker)
 
-        if (defineMap.size > 0 && tstl.isTableExpression(result)) {
-          replaceShorthandDefines(node, result, defineMap, context.checker)
+        if (tstl.isTableExpression(result)) {
+          replaceShorthandValues(node, result, defineMap, context.checker)
         }
 
         return result
@@ -196,6 +209,13 @@ function createPlugin(options: SluaPluginOptions = {}): tstl.Plugin {
         const result = context.superTransformExpression(node)
 
         renameElementAccess(node, result, context.checker)
+
+        if (
+          tstl.isTableIndexExpression(result) &&
+          isDetectedEventIndexAccess(node, context.checker)
+        ) {
+          return createDetectedIndexAdjustment(result, node)
+        }
 
         return result
       },
@@ -226,13 +246,9 @@ function createPlugin(options: SluaPluginOptions = {}): tstl.Plugin {
         // DetectedEvent.index is 1-based at runtime in SLua; emit `obj.index - 1`
         // so TypeScript sees a 0-based value. This composes correctly with
         // @indexArg functions (which add +1, cancelling out the -1).
-        if (isDetectedEventIndex(node, context.checker)) {
-          return tstl.createBinaryExpression(
-            result,
-            tstl.createNumericLiteral(1),
-            tstl.SyntaxKind.SubtractionOperator,
-            node,
-          )
+        // An optional chain visits this node again for its inner read, which adjusts it
+        if (tstl.isTableIndexExpression(result) && isDetectedEventIndex(node, context.checker)) {
+          return createDetectedIndexAdjustment(result, node)
         }
 
         return result
@@ -838,8 +854,11 @@ function declaresName(statement: ts.Statement) {
   )
 }
 
-/** TSTL builds `{ DEBUG }` without visiting the identifier, so swap in the define here. */
-function replaceShorthandDefines(
+/**
+ * TSTL builds `{ DEBUG }` without visiting the identifier, so the define and
+ * DetectedEvent index rewrites the Identifier visitor makes are applied here.
+ */
+function replaceShorthandValues(
   node: ts.ObjectLiteralExpression,
   table: tstl.TableExpression,
   defineMap: DefineMap,
@@ -850,9 +869,9 @@ function replaceShorthandDefines(
       continue
     }
 
-    const value = defineValueOf(property.name, defineMap, checker)
+    const value = defineMap.size > 0 ? defineValueOf(property.name, defineMap, checker) : undefined
 
-    if (value === undefined) {
+    if (value === undefined && !isDetectedIndexBinding(property.name, checker)) {
       continue
     }
 
@@ -864,7 +883,10 @@ function replaceShorthandDefines(
         tstl.isIdentifier(field.value) &&
         field.value.text === property.name.text
       ) {
-        field.value = createDefineLiteral(value, property)
+        field.value =
+          value === undefined
+            ? createDetectedIndexAdjustment(field.value, property)
+            : createDefineLiteral(value, property)
       }
     }
   }

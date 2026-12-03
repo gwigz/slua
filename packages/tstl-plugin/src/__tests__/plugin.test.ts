@@ -999,6 +999,21 @@ describe("ll.* index-semantics", () => {
     expect(lua).toContain("j + 1")
   })
 
+  it("leaves negative literal index args alone", () => {
+    const lua = transpile(
+      'const s = ll.GetSubString("hello", 0, -1)\nconst t = ll.GetSubString("hello", 1, -2)',
+    )
+
+    expect(lua).toContain('ll.GetSubString("hello", 1, -1)')
+    expect(lua).toContain('ll.GetSubString("hello", 2, -2)')
+  })
+
+  it("leaves negative constant index args alone", () => {
+    const lua = transpile('const END = -1\nconst s = ll.GetSubString("hello", 0, END)')
+
+    expect(lua).toContain('ll.GetSubString("hello", 1, END)')
+  })
+
   it("adjusts index return with nil-safe - 1", () => {
     const lua = transpile("declare const a: list, b: list;\nconst idx = ll.ListFindList(a, b)")
 
@@ -1049,6 +1064,71 @@ describe("DetectedEvent.index", () => {
     expect(lua).toContain("ll.DetectedName(evt.index)")
     expect(lua).not.toContain("+ 1")
     expect(lua).not.toContain("- 1")
+  })
+
+  it("adjusts an index destructured from a DetectedEvent", () => {
+    const lua = transpile(`
+      LLEvents.on("touch_start", (events) => {
+        for (const event of events) {
+          const { index } = event
+          const position = index
+          ll.OwnerSay(ll.DetectedName(index))
+        }
+      })
+    `)
+
+    expect(lua).toContain("local position = index - 1")
+    expect(lua).toContain("ll.DetectedName(index)")
+  })
+
+  it("adjusts a destructured index in a shorthand property", () => {
+    const lua = transpile(`
+      declare const event: DetectedEvent
+      const { index } = event
+      const touch = { index }
+    `)
+
+    expect(lua).toContain("index = index - 1")
+  })
+
+  it("adjusts an index destructured in a for...of or a parameter", () => {
+    const lua = transpile(`
+      LLEvents.on("touch_start", (events) => {
+        for (const { index: which } of events) {
+          ll.OwnerSay(tostring(which))
+        }
+      })
+      const name = ({ index }: DetectedEvent) => ll.DetectedName(index)
+      const position = ({ index }: DetectedEvent) => index
+    `)
+
+    expect(lua).toContain("tostring(which - 1)")
+    expect(lua).toContain("ll.DetectedName(index)")
+    expect(lua).toContain("return index - 1")
+  })
+
+  it("adjusts an optional index once", () => {
+    const lua = transpile(`
+      declare const evt: DetectedEvent | undefined
+      declare const known: DetectedEvent
+      const idx = evt?.index
+      const other = known?.index
+    `)
+
+    expect(lua).toContain("evt.index - 1")
+    expect(lua).not.toContain("- 1) - 1")
+    expect(lua).toContain("known.index - 1")
+  })
+
+  it("adjusts an index read by element access", () => {
+    const lua = transpile(`
+      declare const evt: DetectedEvent
+      const idx = evt["index"]
+      const name = ll.DetectedName(evt["index"])
+    `)
+
+    expect(lua).toContain("local idx = evt.index - 1")
+    expect(lua).toContain("ll.DetectedName(evt.index)")
   })
 
   it("does not affect other DetectedEvent properties", () => {

@@ -456,7 +456,10 @@ function cleanTypeParams(typeParams?: string[]) {
     return undefined
   }
 
-  const cleaned = typeParams.filter((p) => !p.endsWith("..."))
+  // K is a table key, which Record<K, V> needs to be a property key
+  const cleaned = typeParams
+    .filter((p) => !p.endsWith("..."))
+    .map((p) => (p === "K" ? "K extends PropertyKey" : p))
 
   return cleaned.length > 0 ? cleaned : undefined
 }
@@ -853,8 +856,10 @@ function addGlobalVariable(sf: SourceFile, gv: GlobalVariable) {
     return
   }
 
-  const type = gv.type.startsWith("typeof(")
-    ? gv.type.replace("typeof(", "typeof ").replace(/\)$/, "")
+  // `typeof(quaternion)` names the lowercase runtime library, declared as its class
+  const typeofTarget = gv.type.match(/^typeof\((\w+)\)$/)?.[1]
+  const type = typeofTarget
+    ? `typeof ${CONSTRUCTOR_CLASS_NAMES[typeofTarget] ?? typeofTarget}`
     : mapType(gv.type)
 
   sf.addVariableStatement({
@@ -1571,6 +1576,7 @@ export function emitAll(
           isExported: true,
           parameters: widenedParams,
           returnType,
+          typeParameters: fn["type-arguments"],
           ...(docs.length > 0 ? { docs } : {}),
         })
       }

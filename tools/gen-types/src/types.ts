@@ -153,6 +153,7 @@ export interface LSLConstant {
 
 export interface LSLFunction {
   return?: string
+  "type-arguments"?: string[]
   arguments?: Record<
     string,
     {

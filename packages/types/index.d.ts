@@ -998,7 +998,7 @@ declare interface PrimParamSetterTypeMeta {
 }
 
 /** rotation is an alias for quaternion. */
-declare const rotation: typeof quaternion
+declare const rotation: typeof Quaternion
 
 /** Event registration and management singleton for Second Life events. */
 declare const LLEvents: LLEvents
@@ -1058,13 +1058,16 @@ declare function newproxy(mt?: boolean): any
  * Returns the next key-value pair in the table traversal order. If the index is nil or omitted, returns the first pair.
  * @noSelf
  */
-declare function next<K, V>(t: Record<K, V>, i?: K): LuaMultiReturn<[K | undefined, V]>
+declare function next<K extends PropertyKey, V>(
+  t: Record<K, V>,
+  i?: K,
+): LuaMultiReturn<[K | undefined, V]>
 
 /**
  * Returns an iterator for all key-value pairs in the table.
  * @noSelf
  */
-declare function pairs<K, V>(
+declare function pairs<K extends PropertyKey, V>(
   t: Record<K, V>,
 ): LuaMultiReturn<
   [
@@ -1096,19 +1099,19 @@ declare function rawequal<T1, T2>(a: T1, b: T2): boolean
  * Performs a table lookup, bypassing the __index metamethod..
  * @noSelf
  */
-declare function rawget<K, V>(t: Record<K, V>, k: K): V | undefined
+declare function rawget<K extends PropertyKey, V>(t: Record<K, V>, k: K): V | undefined
 
 /**
  * Returns the length of a table or string, bypassing the __len metamethod..
  * @noSelf
  */
-declare function rawlen<K, V>(t: Record<K, V> | string): number
+declare function rawlen<K extends PropertyKey, V>(t: Record<K, V> | string): number
 
 /**
  * Assigns a value to a table field, bypassing the __newindex metamethod..
  * @noSelf
  */
-declare function rawset<K, V>(t: Record<K, V>, k: K, v: V): Record<K, V>
+declare function rawset<K extends PropertyKey, V>(t: Record<K, V>, k: K, v: V): Record<K, V>
 
 /**
  * Execute the named external module.
@@ -1721,7 +1724,7 @@ declare namespace table {
    * Iterates over all key-value pairs in the table (deprecated).
    * @deprecated Use a for loop instead
    */
-  export function foreach<K, V, R>(
+  export function foreach<K extends PropertyKey, V, R>(
     t: Record<K, V>,
     f: ((this: void, key: K, value: V) => R) | undefined,
   ): R | undefined
@@ -2088,7 +2091,7 @@ declare namespace ll {
    * @indexArg startIndex
    * @indexArg endIndex
    */
-  export function DeleteSubList(src: T[], startIndex: number, endIndex: number): T[]
+  export function DeleteSubList<T>(src: T[], startIndex: number, endIndex: number): T[]
 
   /**
    * Returns a copy of the string src with the characters from start_index to end_index (inclusive) removed. Negative indices count backward from the end of the string. If start_index is greater than end_index, the deletion excludes the specified range.
@@ -3006,7 +3009,7 @@ declare namespace ll {
    * @indexArg startIndex
    * @indexArg endIndex
    */
-  export function List2List(src: T[], startIndex: number, endIndex: number): T[]
+  export function List2List<T>(src: T[], startIndex: number, endIndex: number): T[]
 
   /**
    * Returns a list containing the slice_index'th element of every stride within the inclusive range from start to end in the strided list src. Stride must be a positive integer.
@@ -3015,7 +3018,7 @@ declare namespace ll {
    * @indexArg endIndex
    * @indexArg sliceIndex
    */
-  export function List2ListSlice(
+  export function List2ListSlice<T>(
     src: T[],
     startIndex: number,
     endIndex: number,
@@ -3029,7 +3032,7 @@ declare namespace ll {
    * @indexArg startIndex
    * @indexArg endIndex
    */
-  export function List2ListStrided(
+  export function List2ListStrided<T>(
     src: T[],
     startIndex: number,
     endIndex: number,
@@ -3092,10 +3095,10 @@ declare namespace ll {
    * @deprecated Use 'table.insert' instead. Unnecessary table copying. Fastcall.
    * @indexArg start
    */
-  export function ListInsertList(dest: T[], src: T[], start: number): T[]
+  export function ListInsertList<T>(dest: T[], src: T[], start: number): T[]
 
   /** Returns a randomized copy of the list src by blocks of size stride. If the list length is not perfectly divisible by stride, no randomization occurs. */
-  export function ListRandomize(src: T[], stride: number): T[]
+  export function ListRandomize<T>(src: T[], stride: number): T[]
 
   /**
    * Returns a copy of the list dest with the inclusive range from start to end removed, and the elements of src inserted in its place at start.
@@ -3103,17 +3106,17 @@ declare namespace ll {
    * @indexArg startIndex
    * @indexArg endIndex
    */
-  export function ListReplaceList(dest: T[], src: T[], startIndex: number, endIndex: number): T[]
+  export function ListReplaceList<T>(dest: T[], src: T[], startIndex: number, endIndex: number): T[]
 
   /** Returns a copy of the list src, sorted into blocks of stride in ascending order (if ascending is TRUE) or descending order (if FALSE). Only works if the first entry of each block shares the same datatype. */
-  export function ListSort(src: T[], stride: number, ascending: boolean): T[]
+  export function ListSort<T>(src: T[], stride: number, ascending: boolean): T[]
 
   /**
    * Returns a copy of the list src sorted into blocks of stride by the element at stride_index in each block. Sorted in ascending order (if ascending is TRUE) or descending order (if FALSE).
    * @deprecated Use 'table.sort' instead. Prefer structured tables over strided lists.
    * @indexArg strideIndex
    */
-  export function ListSortStrided(
+  export function ListSortStrided<T>(
     src: T[],
     stride: number,
     strideIndex: number,

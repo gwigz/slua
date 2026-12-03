@@ -144,3 +144,23 @@ describe("stdlib declarations", () => {
     }
   })
 })
+
+describe("declarations that resolved to any", () => {
+  it("types list functions by their element type", () => {
+    expect(
+      typeErrors(`
+        const kept: number[] = ll.DeleteSubList([1, 2, 3], 0, 0)
+        const wrong: string[] = ll.DeleteSubList([1, 2, 3], 0, 0)
+      `),
+    ).toHaveLength(1)
+  })
+
+  it("types rotation as the quaternion library", () => {
+    expect(
+      typeErrors(`
+        const identity: Quaternion = rotation.identity
+        const wrong: string = rotation.identity
+      `),
+    ).toHaveLength(1)
+  })
+})

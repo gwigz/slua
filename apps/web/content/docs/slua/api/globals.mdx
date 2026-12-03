@@ -64,7 +64,7 @@ function newproxy(mt?: boolean): any
 Returns the next key-value pair in the table traversal order. If the index is nil or omitted, returns the first pair.
 
 ```ts
-function next<K, V>(t: Record<K, V>, i?: K): LuaMultiReturn<[K | undefined, V]>
+function next<K extends PropertyKey, V>(t: Record<K, V>, i?: K): LuaMultiReturn<[K | undefined, V]>
 ```
 
 ### `pairs`
@@ -72,7 +72,7 @@ function next<K, V>(t: Record<K, V>, i?: K): LuaMultiReturn<[K | undefined, V]>
 Returns an iterator for all key-value pairs in the table.
 
 ```ts
-function pairs<K, V>(
+function pairs<K extends PropertyKey, V>(
   t: Record<K, V>,
 ): LuaMultiReturn<
   [
@@ -112,7 +112,7 @@ function rawequal<T1, T2>(a: T1, b: T2): boolean
 Performs a table lookup, bypassing the \_\_index metamethod..
 
 ```ts
-function rawget<K, V>(t: Record<K, V>, k: K): V | undefined
+function rawget<K extends PropertyKey, V>(t: Record<K, V>, k: K): V | undefined
 ```
 
 ### `rawlen`
@@ -120,7 +120,7 @@ function rawget<K, V>(t: Record<K, V>, k: K): V | undefined
 Returns the length of a table or string, bypassing the \_\_len metamethod..
 
 ```ts
-function rawlen<K, V>(t: Record<K, V> | string): number
+function rawlen<K extends PropertyKey, V>(t: Record<K, V> | string): number
 ```
 
 ### `rawset`
@@ -128,7 +128,7 @@ function rawlen<K, V>(t: Record<K, V> | string): number
 Assigns a value to a table field, bypassing the \_\_newindex metamethod..
 
 ```ts
-function rawset<K, V>(t: Record<K, V>, k: K, v: V): Record<K, V>
+function rawset<K extends PropertyKey, V>(t: Record<K, V>, k: K, v: V): Record<K, V>
 ```
 
 ### `require`

@@ -90,20 +90,9 @@ function createPlugin(options: SluaPluginOptions = {}): tstl.Plugin {
   const optTransforms = opt.filter ? createOptimizeTransforms(filterSkipFiles) : []
   const transforms = [...CALL_TRANSFORMS, ...optTransforms]
   const defineMap: DefineMap = new Map(options.define ? Object.entries(options.define) : [])
-  const foldedBitwiseComments = new Map<string, { value: number; source: string }[]>()
   const lualibFeatures = new Map<string, ReadonlySet<LuaLibFeature>>()
   // `..` nodes known to join strings and numbers, which flattenConcatChains may regroup
   const stringConcats = new WeakSet<tstl.BinaryExpression>()
-
-  function recordFoldedComment(fileName: string, folded: { value: number; source: string }) {
-    const arr = foldedBitwiseComments.get(fileName)
-
-    if (arr) {
-      arr.push(folded)
-    } else {
-      foldedBitwiseComments.set(fileName, [folded])
-    }
-  }
 
   const plugin: tstl.Plugin = {
     visitors: {
@@ -334,10 +323,8 @@ function createPlugin(options: SluaPluginOptions = {}): tstl.Plugin {
         if (fn && opt.foldBitwise) {
           const folded = tryFoldBitwise(node, context.checker)
 
-          if (folded) {
-            recordFoldedComment(node.getSourceFile().fileName, folded)
-
-            return tstl.createNumericLiteral(folded.value, node)
+          if (folded !== null) {
+            return tstl.createNumericLiteral(folded, node)
           }
         }
 
@@ -549,10 +536,8 @@ function createPlugin(options: SluaPluginOptions = {}): tstl.Plugin {
         if (node.operator === ts.SyntaxKind.TildeToken && opt.foldBitwise) {
           const folded = tryFoldBitwise(node, context.checker)
 
-          if (folded) {
-            recordFoldedComment(node.getSourceFile().fileName, folded)
-
-            return tstl.createNumericLiteral(folded.value, node)
+          if (folded !== null) {
+            return tstl.createNumericLiteral(folded, node)
           }
         }
 
@@ -634,7 +619,6 @@ function createPlugin(options: SluaPluginOptions = {}): tstl.Plugin {
     },
 
     beforeTransform(program, compilerOptions) {
-      foldedBitwiseComments.clear()
       lualibFeatures.clear()
 
       const diagnostics: ts.Diagnostic[] = []
@@ -766,36 +750,6 @@ function createPlugin(options: SluaPluginOptions = {}): tstl.Plugin {
 
           if (file.code !== before) {
             codeDirty = true
-          }
-        }
-
-        // Inject inline comments for folded bitwise constants
-        if (opt.foldBitwise && file.sourceFiles) {
-          for (const sf of file.sourceFiles) {
-            const entries = foldedBitwiseComments.get(sf.fileName)
-
-            if (!entries) {
-              continue
-            }
-
-            for (const { value, source } of entries) {
-              if (/[|&^~<>]/.test(source)) {
-                const numStr = String(value)
-                const before = file.code
-
-                // Replace first occurrence of the bare folded number (not already commented)
-                file.code = file.code.replace(
-                  new RegExp(`(?<=\\W)${numStr}(?=\\W)(?!.*--)`, "m"),
-                  `${numStr} --[[ ${source} ]]`,
-                )
-
-                if (file.code !== before) {
-                  codeDirty = true
-                }
-              }
-            }
-
-            foldedBitwiseComments.delete(sf.fileName)
           }
         }
 

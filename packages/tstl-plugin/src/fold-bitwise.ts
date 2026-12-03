@@ -9,6 +9,12 @@ const BITWISE_JS_OPS: Record<number, (a: number, b: number) => number> = {
   [ts.SyntaxKind.GreaterThanGreaterThanGreaterThanToken]: (a, b) => a >>> b,
 }
 
+const SHIFT_OPS = new Set([
+  ts.SyntaxKind.LessThanLessThanToken,
+  ts.SyntaxKind.GreaterThanGreaterThanToken,
+  ts.SyntaxKind.GreaterThanGreaterThanGreaterThanToken,
+])
+
 /**
  * Recursively evaluate a bitwise expression tree where every leaf is a
  * numeric literal or a constant identifier with a numeric literal type.
@@ -87,6 +93,14 @@ function evaluate(node: ts.Expression, checker: ts.TypeChecker | undefined): num
       return null
     }
 
+    // JS masks a shift count to 5 bits, bit32 doesn't: leave other counts to bit32
+    if (
+      SHIFT_OPS.has(node.operatorToken.kind) &&
+      !(Number.isInteger(right) && right >= 0 && right <= 31)
+    ) {
+      return null
+    }
+
     return op(left, right)
   }
 
@@ -95,9 +109,7 @@ function evaluate(node: ts.Expression, checker: ts.TypeChecker | undefined): num
 
 /**
  * Attempt to fold a bitwise expression tree to a single numeric value.
- * Returns `{ value, source }` where `source` is the original TypeScript
- * text (for use in a comment), or `null` if the expression contains
- * non-constant operands.
+ * Returns the value, or `null` if the expression contains non-constant operands.
  *
  * When a `checker` is provided, identifiers with numeric literal types
  * (e.g. `declare const MASK: 256`) are resolved to their values.
@@ -106,15 +118,6 @@ function evaluate(node: ts.Expression, checker: ts.TypeChecker | undefined): num
  * (the BinaryExpression and PrefixUnaryExpression visitors already
  * check this before calling).
  */
-export function tryFoldBitwise(
-  node: ts.Expression,
-  checker?: ts.TypeChecker,
-): { value: number; source: string } | null {
-  const value = evaluate(node, checker)
-
-  if (value === null) {
-    return null
-  }
-
-  return { value, source: node.getText() }
+export function tryFoldBitwise(node: ts.Expression, checker?: ts.TypeChecker): number | null {
+  return evaluate(node, checker)
 }

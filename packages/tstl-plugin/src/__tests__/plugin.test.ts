@@ -697,11 +697,24 @@ describe("bitwise constant folding", () => {
     expect(lua).toContain("bit32.bor(2, 4)")
   })
 
-  it("adds comment with original expression", () => {
-    const lua = transpileOptimized("const x = (2 as number) | (4 as number)")
+  it("leaves strings and decimals that match a folded value alone", () => {
+    const lua = transpileOptimized(
+      'const label = "3"\nconst flags = (1 as number) | (2 as number)\nconst x = 3.25',
+    )
 
-    expect(lua).toContain("--[[")
-    expect(lua).toMatch(/6\s*--\[\[.*\|.*\]\]/)
+    expect(lua).toContain('label = "3"')
+    expect(lua).toContain("flags = 3")
+    expect(lua).toContain("x = 3.25")
+    expect(lua).not.toContain("--[[")
+  })
+
+  it("leaves shifts of 32 or more to bit32", () => {
+    const lua = transpileOptimized(
+      "const a = (1 as number) << (32 as number)\nconst b = (0xff as number) >>> (32 as number)",
+    )
+
+    expect(lua).toContain("bit32.lshift(1, 32)")
+    expect(lua).toContain("bit32.rshift(255, 32)")
   })
 
   it("folds identifiers with numeric literal types", () => {

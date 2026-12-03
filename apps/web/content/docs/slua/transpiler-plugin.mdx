@@ -562,7 +562,7 @@ Safe for string and number defaults (both truthy in Lua). Not applied to `false`
 
 ### `foldBitwise`
 
-Folds compile-time constant bitwise expressions into a single numeric literal, eliminating nested `bit32.*` calls for static flag combinations. An inline comment preserves the original variable names.
+Folds compile-time constant bitwise expressions into a single numeric literal, eliminating nested `bit32.*` calls for static flag combinations.
 
 ```typescript
 const flags = PSYS_PART_EMISSIVE_MASK | PSYS_PART_INTERP_COLOR_MASK | PSYS_PART_INTERP_SCALE_MASK
@@ -577,12 +577,12 @@ local flags = bit32.bor(bit32.bor(PSYS_PART_EMISSIVE_MASK, PSYS_PART_INTERP_COLO
 Optimized output:
 
 ```lua
-local flags = 259 --[[ PSYS_PART_EMISSIVE_MASK | PSYS_PART_INTERP_COLOR_MASK | PSYS_PART_INTERP_SCALE_MASK ]]
+local flags = 259
 ```
 
 Constants must have numeric literal types (e.g. `declare const MASK: 256`, not `declare const MASK: number`) for the type checker to resolve their values. All SLua integer constants are emitted with literal types by default.
 
-All bitwise operators are supported (`|`, `&`, `^`, `~`, `<<`, `>>`, `>>>`). Expressions with any non-constant operands fall through to the normal `bit32.*` calls.
+All bitwise operators are supported (`|`, `&`, `^`, `~`, `<<`, `>>`, `>>>`). Expressions with any non-constant operands fall through to the normal `bit32.*` calls, and so do shifts by a count outside 0 to 31, where `bit32` and JS disagree.
 
 ### `simplifyNilChecks`
 

@@ -1,7 +1,8 @@
 import { describe, it, expect } from "bun:test"
 import { readFileSync } from "node:fs"
 import { resolve } from "node:path"
-import { transpileFull as transpile, initFull } from "./helpers"
+import * as ts from "typescript"
+import { transpileFull as transpile, initFull, emitDiagnostics } from "./helpers"
 
 const TYPES_PATH = resolve(import.meta.dir, "../../../../packages/types/index.d.ts")
 
@@ -211,5 +212,52 @@ describe("options-object transform", () => {
 
     expect(lua).toContain("RC_DATA_FLAGS")
     expect(lua).toContain("RC_GET_NORMAL")
+  })
+})
+
+describe("builder fallbacks", () => {
+  const types = {
+    "slua.d.ts": readFileSync(TYPES_PATH, "utf-8"),
+    "language-extensions.d.ts": readFileSync(LANG_EXT_PATH, "utf-8"),
+  }
+
+  function builderErrors(code: string) {
+    return emitDiagnostics({ "main.ts": code, ...types }, {}, { noLib: false })
+      .filter((diagnostic) => diagnostic.code === 90020)
+      .map((diagnostic) => ts.flattenDiagnosticMessageText(diagnostic.messageText, "\n"))
+  }
+
+  it("reports a link callback with statements besides its return", () => {
+    const errors = builderErrors(`
+      $setPrimParams(LINK_THIS).link(2, (link) => {
+        const color = new Vector(1, 0, 0)
+        ll.OwnerSay("x")
+        return link.color(0, color, 1)
+      })
+    `)
+
+    expect(errors).toHaveLength(1)
+    expect(errors[0]).toContain(".link")
+  })
+
+  it("reports options that aren't an inline object literal", () => {
+    const errors = builderErrors(`
+      declare const start: Vector, end_: Vector
+      const options = { maxHits: 4 }
+      const hits = $castRay(start, end_, options)
+    `)
+
+    expect(errors).toHaveLength(1)
+    expect(errors[0]).toContain("$castRay")
+  })
+
+  it("reports nothing for a chain it flattens", () => {
+    expect(
+      builderErrors(`
+        $setPrimParams(LINK_THIS).link(2, (link) => {
+          return link.glow(0, 0.5)
+        })
+      `),
+    ).toEqual([])
   })
 })

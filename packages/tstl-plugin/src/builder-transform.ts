@@ -132,6 +132,10 @@ function flattenEntries(
 
         if (innerEntries) {
           elements.push(...flattenEntries(innerEntries, setDef, context))
+        } else {
+          context.diagnostics.push(
+            unflattenedBuilderDiagnostic(entry.callback, `.${entry.methodName}`),
+          )
         }
       }
 
@@ -170,16 +174,21 @@ function flattenEntries(
 /**
  * Extract chain entries from a callback body.
  * Handles: `link => link.color(...)` (expression body)
- * and: `link => { return link.color(...) }` (block body with return)
+ * and: `link => { return link.color(...) }` (a block body holding only the return)
  */
 function extractCallbackChain(cb: ts.ArrowFunction | ts.FunctionExpression): ChainEntry[] | null {
   let expr: ts.Expression
 
   if (ts.isBlock(cb.body)) {
-    // Block body, look for a single return statement
-    const returnStmt = cb.body.statements.find(ts.isReturnStatement)
+    // Block body: only a lone return flattens, anything beside it would be dropped
+    const [returnStmt, ...rest] = cb.body.statements
 
-    if (!returnStmt?.expression) {
+    if (
+      rest.length > 0 ||
+      !returnStmt ||
+      !ts.isReturnStatement(returnStmt) ||
+      !returnStmt.expression
+    ) {
       return null
     }
 
@@ -223,4 +232,20 @@ function extractCallbackChain(cb: ts.ArrowFunction | ts.FunctionExpression): Cha
   }
 
   return entries
+}
+
+/** Reported when a builder call or callback reaches TSTL instead of becoming an ll call. */
+export function unflattenedBuilderDiagnostic(node: ts.Node, name: string): ts.Diagnostic {
+  return {
+    file: node.getSourceFile(),
+    start: node.getStart(),
+    length: node.getWidth(),
+    messageText:
+      `${name}(...) can't be flattened into an ll call. Use the chain as a statement or an ` +
+      "initializer, pass options as an inline object literal, and give callbacks an " +
+      "expression body or a block holding only `return`.",
+    category: ts.DiagnosticCategory.Error,
+    code: 90020,
+    source: "@gwigz/slua-tstl-plugin",
+  }
 }

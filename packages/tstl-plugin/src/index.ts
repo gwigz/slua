@@ -27,7 +27,12 @@ import {
   createStringFindCall,
 } from "./utils.js"
 import { CALL_TRANSFORMS } from "./transforms.js"
-import { matchBuilderChain, emitBuilderChain } from "./builder-transform.js"
+import {
+  emitBuilderChain,
+  matchBuilderChain,
+  unflattenedBuilderDiagnostic,
+} from "./builder-transform.js"
+import { BUILDER_ROOTS } from "./generated/builder-data.js"
 import { matchOptionsCall, emitOptionsCall } from "./options-transform.js"
 import { createContinueVisitors } from "./continue.js"
 import { tryFoldBitwise } from "./fold-bitwise.js"
@@ -121,6 +126,11 @@ function createPlugin(options: SluaPluginOptions = {}): tstl.Plugin {
           if (value !== undefined) {
             return createDefineLiteral(value, node)
           }
+        }
+
+        // A builder root reaching TSTL means the plugin couldn't flatten its call
+        if (BUILDER_ROOTS[node.text] && isUnflattenedBuilderRoot(node)) {
+          context.diagnostics.push(unflattenedBuilderDiagnostic(node, node.text))
         }
 
         const result = context.superTransformExpression(node)
@@ -953,4 +963,8 @@ function isStableBinding(identifier: ts.Identifier, use: ts.Node, checker: ts.Ty
       return isConst && (ambient || declaration.end <= use.pos)
     })
   )
+}
+
+function isUnflattenedBuilderRoot(node: ts.Identifier) {
+  return ts.isCallExpression(node.parent) && node.parent.expression === node
 }

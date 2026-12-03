@@ -192,7 +192,7 @@ const fullOptions: tstl.CompilerOptions = {
   ...baseOptions,
   luaLibImport: tstl.LuaLibImportKind.Inline,
   noImplicitGlobalVariables: true,
-  noLib: true,
+  lib: ["lib.esnext.d.ts"],
   strict: true,
 }
 

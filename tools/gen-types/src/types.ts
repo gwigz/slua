@@ -72,6 +72,10 @@ export interface FunctionDef {
   returnType?: string
   typeParameters?: string[]
   "must-use"?: boolean
+  /** Absent from SLua at runtime. */
+  "slua-removed"?: boolean
+  /** Present only in local tooling, not in-world. */
+  "local-only"?: boolean
   deprecated?: boolean | { reason?: string; use?: string }
   overloads?: MethodDef[]
 }

@@ -113,3 +113,34 @@ describe("stdlib multi-return typings", () => {
     ).toEqual([])
   })
 })
+
+describe("stdlib declarations", () => {
+  it("emits lljson.null_ as the runtime's lljson.null", () => {
+    expect(transpile("const encoded = lljson.encode([lljson.null_])")).toContain(
+      "lljson.encode({lljson.null})",
+    )
+  })
+
+  it("lets lljson options leave out the replacer", () => {
+    expect(typeErrors("const encoded = lljson.encode({ a: 1 }, { tight: true })")).toEqual([])
+  })
+
+  it("accepts any table where Luau takes {}", () => {
+    expect(
+      typeErrors(`
+        table.clear({ a: 1 })
+        const empty: Record<string, number> = lljson.empty_object
+      `),
+    ).toEqual([])
+  })
+
+  it("requires the callback a callback's optional return belongs to", () => {
+    expect(typeErrors("table.foreach({ a: 1 })")).not.toEqual([])
+  })
+
+  it("leaves out globals SLua removed or runs only locally", () => {
+    for (const name of ["getfenv", "setfenv", "loadstring", "collectgarbage", "graphheap"]) {
+      expect(typeErrors(`const fn = ${name}`)).not.toEqual([])
+    }
+  })
+})

@@ -297,7 +297,7 @@ function mapNamedStruct(inner: string): string {
     let type = rawType
     let optional = false
 
-    if (type.endsWith("?") && !type.includes("|") && !type.includes("(")) {
+    if (isOptionalType(type)) {
       optional = true
       type = type.slice(0, -1).trim()
     }
@@ -444,6 +444,11 @@ export function mapType(luauType: string): string {
 
   if (input.startsWith("{") && input.endsWith("}")) {
     const inner = input.slice(1, -1).trim()
+
+    // `{}` is any table, array or not
+    if (inner === "") {
+      return "Record<any, any>"
+    }
 
     // Table type: {[K]: V}
     const tableMatch = inner.match(/^\[([^\]]+)\]\s*:\s*(.+)$/)
@@ -598,7 +603,7 @@ function mapVariadicArray(elementType: string) {
  * arrows nested inside parentheses or braces.
  * Returns -1 if not found.
  */
-function findTopLevelArrow(input: string) {
+export function findTopLevelArrow(input: string) {
   let depth = 0
   let inString = false
 
@@ -625,4 +630,20 @@ function findTopLevelArrow(input: string) {
   }
 
   return -1
+}
+
+/**
+ * Whether a trailing `?` makes the whole type optional. In `(A) -> R?` it belongs
+ * to the return type, and in `A | B?` to the last member; `((A) -> R)?` is optional.
+ */
+export function isOptionalType(type: string) {
+  if (!type.endsWith("?")) {
+    return false
+  }
+
+  const base = type.slice(0, -1).trim()
+
+  return (
+    findTopLevelArrow(type) === -1 && isBalanced(base) && splitTopLevel(base, " | ").length === 1
+  )
 }

@@ -250,9 +250,50 @@ declare type LSLReadableTypes = LSLTypes | boolean
 
 declare type list = LSLReadableTypes[]
 
-declare type LLMultiEventName = any[]
+declare type LLMultiEventName =
+  | "touch_start"
+  | "touch"
+  | "touch_end"
+  | "collision_start"
+  | "collision"
+  | "collision_end"
+  | "sensor"
+  | "on_damage"
+  | "final_damage"
 
-declare type LLSingleEventName = any[]
+declare type LLSingleEventName =
+  | "land_collision_start"
+  | "land_collision"
+  | "land_collision_end"
+  | "timer"
+  | "listen"
+  | "on_rez"
+  | "no_sensor"
+  | "control"
+  | "money"
+  | "email"
+  | "at_target"
+  | "not_at_target"
+  | "at_rot_target"
+  | "not_at_rot_target"
+  | "run_time_permissions"
+  | "changed"
+  | "attach"
+  | "dataserver"
+  | "link_message"
+  | "moving_start"
+  | "moving_end"
+  | "object_rez"
+  | "remote_data"
+  | "http_response"
+  | "http_request"
+  | "experience_permissions"
+  | "transaction_result"
+  | "path_update"
+  | "experience_permissions_denied"
+  | "linkset_data"
+  | "game_control"
+  | "on_death"
 
 declare type LLEventName = keyof LLEventMap
 
@@ -298,15 +339,15 @@ declare type LLJsonEncodeOptions = {
   tight?: boolean
   skip_tojson?: boolean
   allow_sparse?: boolean
-  replacer: ((this: void, key: any, value: any, parent: any[] | undefined) => any) | undefined
+  replacer?: (this: void, key: any, value: any, parent: Record<any, any> | undefined) => any
 }
 
 declare type LLJsonDecodeReviverWithoutPath = (
   this: void,
   key: string | number,
   value: any,
-  parent: any[] | undefined,
-  ctx: any[],
+  parent: Record<any, any> | undefined,
+  ctx: Record<any, any>,
 ) => any
 
 declare type LLJsonDecodeOptionsWithoutPath =
@@ -319,7 +360,7 @@ declare type LLJsonDecodeOptionsWithPath = {
     this: void,
     key: string | number,
     value: any,
-    parent: any[] | undefined,
+    parent: Record<any, any> | undefined,
     ctx: { path: (string | number)[] },
   ) => any
 }
@@ -972,18 +1013,6 @@ declare const LLTimers: LLTimers
 declare function assert<T>(value?: T, errorMessage?: string): T
 
 /**
- * Alias for gcinfo
- * @noSelf
- */
-declare function collectgarbage(option: "count"): number
-
-/**
- * Run the garbage collector
- * @noSelf
- */
-declare function collectgarbage(option?: "collect"): void
-
-/**
  * Dangerously executes a required module function
  * @noSelf
  */
@@ -1004,30 +1033,10 @@ declare function error<T>(message: T, level?: number): never
 declare function gcinfo(): number
 
 /**
- * Get the scoped environment for the given function.
- * @noSelf
- */
-declare function getfenv(
-  target: ((this: void, ...args: any[]) => any) | number,
-): Record<string, any>
-
-/**
  * Returns the metatable for the specified object. If the metatable has a '__metatable' field, returns its value instead.
  * @noSelf
  */
 declare function getmetatable<T>(obj: T): Record<string, any> | undefined
-
-/**
- * Writes the contents of heap to the given file in JSON format. Intended to be used with tools/graphanalyze.py
- * @noSelf
- */
-declare function graphheap(path: string): void
-
-/**
- * Writes the contents of user heap to the given file in JSON format. Intended to be used with tools/graphanalyze.py
- * @noSelf
- */
-declare function graphuserheap(path: string): void
 
 /**
  * Returns an iterator for sequential integer key-value pairs in the table. Iteration starts at 1 and halts at the first nil value.
@@ -1038,12 +1047,6 @@ declare function ipairs<V>(
 ): LuaMultiReturn<
   [(this: void, arg0: V[], arg1: number) => LuaMultiReturn<[number | undefined, V]>, V[], number]
 >
-
-/**
- * Compile Luau code into a function.
- * @noSelf
- */
-declare function loadstring(src: string, chunkname?: string): any
 
 /**
  * Creates a new untyped userdata object with an optional metatable.
@@ -1124,12 +1127,6 @@ declare function select(i: "#", ...args: any[]): number
  * @noSelf
  */
 declare function select(i: string | number, ...args: any[]): LuaMultiReturn<any[]>
-
-/**
- * Set the scoped environment for the given function.
- * @noSelf
- */
-declare function setfenv(target: number | ((...args: any[]) => any), env: Record<string, any>): any
 
 /**
  * Changes the metatable for the given table. Raises an error if the table already has a protected metatable (it has a '__metatable' field).
@@ -1433,7 +1430,7 @@ declare namespace lljson {
   export const empty_array: any[]
 
   /** A constant to pass for an empty object to json encode. */
-  export const empty_object: any[]
+  export const empty_object: Record<any, any>
 }
 
 /** Utilities for working with prims / objects */
@@ -1726,7 +1723,7 @@ declare namespace table {
    */
   export function foreach<K, V, R>(
     t: Record<K, V>,
-    f?: (this: void, key: K, value: V) => R,
+    f: ((this: void, key: K, value: V) => R) | undefined,
   ): R | undefined
 
   /**
@@ -1735,7 +1732,7 @@ declare namespace table {
    */
   export function foreachi<V, R>(
     a: V[],
-    f?: (this: void, index: number, value: V) => R,
+    f: ((this: void, index: number, value: V) => R) | undefined,
   ): R | undefined
 
   /**
@@ -1784,7 +1781,7 @@ declare namespace table {
   export function find<V>(t: V[], v: V, i?: number): number | undefined
 
   /** Clears all elements from a table while keeping its capacity to avoid memory reallocations during future assignments. */
-  export function clear(t: any[]): void
+  export function clear(t: Record<any, any>): void
 
   /** Reduces the memory usage of the table to the minimum necessary. */
   export function shrink<V>(t: V[], shrinkSparse?: boolean): V[]
@@ -1793,7 +1790,7 @@ declare namespace table {
   export function freeze<table>(t: table): table
 
   /** Returns true if a table is frozen. */
-  export function isfrozen(t: any[]): boolean
+  export function isfrozen(t: Record<any, any>): boolean
 
   /** Creates a shallow copy of the table, copying its keys, values, and metatable. The clone is always unfrozen even if the source was frozen. */
   export function clone<table>(t: table): table

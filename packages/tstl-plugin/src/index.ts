@@ -248,6 +248,17 @@ function createPlugin(options: SluaPluginOptions = {}): tstl.Plugin {
         // DetectedEvent.index is 1-based at runtime in SLua; emit `obj.index - 1`
         // so TypeScript sees a 0-based value. This composes correctly with
         // @indexArg functions (which add +1, cancelling out the -1).
+        // `null` can't be declared in TypeScript, so the types call it `lljson.null_`
+        if (
+          tstl.isTableIndexExpression(result) &&
+          tstl.isIdentifier(result.table) &&
+          result.table.text === "lljson" &&
+          tstl.isStringLiteral(result.index) &&
+          result.index.value === "null_"
+        ) {
+          result.index.value = "null"
+        }
+
         // An optional chain visits this node again for its inner read, which adjusts it
         if (tstl.isTableIndexExpression(result) && isDetectedEventIndex(node, context.checker)) {
           return createDetectedIndexAdjustment(result, node)

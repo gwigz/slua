@@ -15,22 +15,6 @@ Checks if the value is truthy; if not, raises an error with the optional message
 function assert<T>(value?: T, errorMessage?: string): T
 ```
 
-### `collectgarbage`
-
-Alias for gcinfo
-
-```ts
-function collectgarbage(option: "count"): number
-```
-
-### `collectgarbage`
-
-Run the garbage collector
-
-```ts
-function collectgarbage(option?: "collect"): void
-```
-
 ### `error`
 
 Raises an error with the specified object. The optional level determines which call stack level is blamed for the error.
@@ -47,36 +31,12 @@ Returns the total heap size in kilobytes.
 function gcinfo(): number
 ```
 
-### `getfenv`
-
-Get the scoped environment for the given function.
-
-```ts
-function getfenv(target: ((this: void, ...args: any[]) => any[]) | number): Record<string, any>
-```
-
 ### `getmetatable`
 
 Returns the metatable for the specified object. If the metatable has a '\_\_metatable' field, returns its value instead.
 
 ```ts
 function getmetatable<T>(obj: T): Record<string, any> | undefined
-```
-
-### `graphheap`
-
-Writes the contents of heap to the given file in JSON format. Intended to be used with tools/graphanalyze.py
-
-```ts
-function graphheap(path: string): void
-```
-
-### `graphuserheap`
-
-Writes the contents of user heap to the given file in JSON format. Intended to be used with tools/graphanalyze.py
-
-```ts
-function graphuserheap(path: string): void
 ```
 
 ### `ipairs`
@@ -89,14 +49,6 @@ function ipairs<V>(
 ): LuaMultiReturn<
   [(this: void, arg0: V[], arg1: number) => LuaMultiReturn<[number | undefined, V]>, V[], number]
 >
-```
-
-### `loadstring`
-
-Compile Luau code into a function.
-
-```ts
-function loadstring(src: string, chunkname?: string): any
 ```
 
 ### `newproxy`
@@ -189,18 +141,18 @@ function require(target: any): any
 
 ### `select`
 
+Returns the number of arguments after `#`.
+
+```ts
+function select(i: "#", args: any[]): number
+```
+
+### `select`
+
 Returns a subset of arguments starting from the specified index. Supports negative indexing. If index is '#', returns the number of arguments.
 
 ```ts
-function select(i: string | number, args: any[]): any[]
-```
-
-### `setfenv`
-
-Set the scoped environment for the given function.
-
-```ts
-function setfenv(target: number | ((...args: any[]) => any), env: Record<string, any>): any
+function select(i: string | number, args: any[]): LuaMultiReturn<any[]>
 ```
 
 ### `setmetatable`
@@ -240,7 +192,7 @@ function type<T>(obj: T): string
 Returns values from an array in the specified index range.
 
 ```ts
-function unpack<V>(tab: V[], i?: number, j?: number): V[]
+function unpack<V>(tab: V[], i?: number, j?: number): LuaMultiReturn<V[]>
 ```
 
 ### `xpcall`

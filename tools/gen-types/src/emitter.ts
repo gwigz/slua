@@ -14,7 +14,7 @@ import type {
 } from "ts-morph"
 import { expandBuilderRuleset, expandTableRulesets, rulesetTableType } from "./rulesets.js"
 import type { TableRulesetProperty } from "./rulesets.js"
-import { mapType, mapReturnType, splitTopLevel } from "./type-mapper.js"
+import { isOptionalType, mapType, mapReturnType, splitTopLevel } from "./type-mapper.js"
 import type {
   SLuaDefinitions,
   LSLDefinitions,
@@ -575,7 +575,7 @@ function buildParams(params: ParameterDef[] | undefined, skipSelf: boolean) {
       return { name: "args", isRestParameter: true, type: `${type}[]` }
     }
 
-    const isOptional = p.type?.endsWith("?") ?? false
+    const isOptional = p.type !== undefined && isOptionalType(p.type)
     const rawType = isOptional ? p.type!.slice(0, -1) : (p.type ?? "any")
     const mappedType = mapType(rawType)
 
@@ -913,7 +913,7 @@ function withNoSelf(docs: ReturnType<typeof buildDocs>) {
 }
 
 function addGlobalFunction(sf: SourceFile, fn: FunctionDef) {
-  if (TS_RESERVED_WORDS.has(fn.name)) {
+  if (TS_RESERVED_WORDS.has(fn.name) || fn["slua-removed"] || fn["local-only"]) {
     return
   }
 
@@ -988,6 +988,15 @@ function addModule(sf: SourceFile, mod: ModuleDef, className?: string) {
  * regardless of optional params, so they must NOT get this treatment.
  */
 const VARIADIC_OVERLOAD_FUNCTIONS = new Set(["byte", "codepoint"])
+
+/** Event name aliases, under their current upstream names and the older ones. */
+const DETECTED_EVENT_ALIASES = new Set(["LLMultiEventName", "LLDetectedEventName"])
+const NON_DETECTED_EVENT_ALIASES = new Set(["LLSingleEventName", "LLNonDetectedEventName"])
+
+/** Module constants whose YAML type `{}` hides that they are arrays. */
+const CONSTANT_TYPE_OVERRIDES: Record<string, string> = {
+  "lljson.empty_array": "any[]",
+}
 
 /**
  * Generate TypeScript overloads for a variadic-return function whose last
@@ -1072,7 +1081,12 @@ function addModuleMembers(ns: ModuleDeclaration, mod: ModuleDef) {
       ns.addVariableStatement({
         declarationKind: VariableDeclarationKind.Const,
         isExported: true,
-        declarations: [{ name: sanitizeConstName(c.name), type: mapType(c.type) }],
+        declarations: [
+          {
+            name: sanitizeConstName(c.name),
+            type: CONSTANT_TYPE_OVERRIDES[`${mod.name}.${c.name}`] ?? mapType(c.type),
+          },
+        ],
         ...(c.comment ? { docs: [{ description: sanitizeComment(c.comment) }] } : {}),
       })
     }
@@ -1310,15 +1324,15 @@ export function emitAll(
         hasDeclareKeyword: true,
         ...(alias.comment ? { docs: [{ description: sanitizeComment(alias.comment) }] } : {}),
       })
-    } else if (alias.name === "LLDetectedEventName" && detectedEvents.length > 0) {
+    } else if (DETECTED_EVENT_ALIASES.has(alias.name) && detectedEvents.length > 0) {
       sf.addTypeAlias({
-        name: "LLDetectedEventName",
+        name: alias.name,
         type: detectedEvents.join(" | "),
         hasDeclareKeyword: true,
       })
-    } else if (alias.name === "LLNonDetectedEventName" && nonDetectedEvents.length > 0) {
+    } else if (NON_DETECTED_EVENT_ALIASES.has(alias.name) && nonDetectedEvents.length > 0) {
       sf.addTypeAlias({
-        name: "LLNonDetectedEventName",
+        name: alias.name,
         type: nonDetectedEvents.join(" | "),
         hasDeclareKeyword: true,
       })

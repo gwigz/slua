@@ -750,3 +750,31 @@ describe("createCodec", () => {
     expect(u).toBeInstanceOf(UUID)
   })
 })
+
+describe("review fixes", () => {
+  it("escapes a key that starts with !", () => {
+    expect(slencode({ "!foo": 1 })).toBe('{"!!foo":1}')
+    expect(sldecode<Record<string, number>>(slencode({ "!foo": 1 }))["!foo"]).toBe(1)
+  })
+
+  it("keeps the exponent digits of large components", () => {
+    // 1.5e30 as a float32 component, printed with every digit as %.6f does
+    expect(slencode(new Vector(1.5e30, 0, 0))).toBe('"!v<1499999999999999889089448902656,0,0>"')
+  })
+
+  it("decodes a __proto__ key as a plain property", () => {
+    const decoded = sldecode<Record<string, unknown>>('{"__proto__":{"polluted":1}}')
+
+    expect(Object.getPrototypeOf(decoded)).toBe(Object.prototype)
+    expect((decoded as { polluted?: number }).polluted).toBeUndefined()
+    expect(Object.keys(decoded)).toEqual(["__proto__"])
+  })
+
+  it("decodes tagged integers as values and keys", () => {
+    expect(sldecode('"!i1"')).toBe(1)
+    expect(sldecode('"!i-7"')).toBe(-7)
+    expect(sldecode('"!i0xf00d"')).toBe(0xf00d)
+    expect(sldecode<Record<string, number>>('{"!i1":"!i1"}')).toEqual({ "1": 1 })
+    expect(() => sldecode('"!i1.5"')).toThrow("malformed tagged integer")
+  })
+})

@@ -247,6 +247,12 @@ function formatComponent(v: number) {
     return "-inf"
   }
 
+  // toFixed switches to exponent notation from 1e21, where %.6f still prints every
+  // digit; doubles that large are integers, so BigInt gives the same digits
+  if (Math.abs(v) >= 1e21) {
+    return (v < 0 ? "-" : "") + BigInt(Math.abs(v)).toString()
+  }
+
   let s = v.toFixed(6)
 
   // Trim trailing zeros after decimal point
@@ -321,7 +327,10 @@ function stringifyValue(value: unknown, tight: boolean, codec: ResolvedCodec) {
     for (const key of Object.keys(value as Record<string, unknown>)) {
       const val = (value as Record<string, unknown>)[key]
 
-      entries.push(JSON.stringify(key) + ":" + stringifyValue(val, tight, codec))
+      // A leading ! marks a tag, so a key that starts with one is escaped as a string is
+      const escapedKey = key.startsWith("!") ? "!" + key : key
+
+      entries.push(JSON.stringify(escapedKey) + ":" + stringifyValue(val, tight, codec))
     }
 
     return "{" + entries.join(",") + "}"
@@ -442,9 +451,20 @@ function walkDecode(value: unknown, codec: ResolvedCodec) {
     const result: Record<string, unknown> = {}
 
     for (const key of Object.keys(obj)) {
-      const decodedKey = typeof key === "string" ? decodeTaggedKey(key, codec) : key
+      const decodedKey = decodeTaggedKey(key, codec)
+      const decodedValue = walkDecode(obj[key], codec)
 
-      result[decodedKey] = walkDecode(obj[key], codec)
+      // Assigning `__proto__` would replace the result's prototype
+      if (decodedKey === "__proto__") {
+        Object.defineProperty(result, decodedKey, {
+          value: decodedValue,
+          enumerable: true,
+          writable: true,
+          configurable: true,
+        })
+      } else {
+        result[decodedKey] = decodedValue
+      }
     }
 
     return result
@@ -489,6 +509,9 @@ function parseTaggedString(str: string, codec: ResolvedCodec) {
     case "f":
       return parseFloat(payload, str)
 
+    case "i":
+      return parseInteger(payload, str)
+
     case "b":
       if (payload === "1") {
         return true
@@ -506,6 +529,19 @@ function parseTaggedString(str: string, codec: ResolvedCodec) {
     default:
       throw new Error(`unknown tag '!${tag}' in: ${str}`)
   }
+}
+
+/** `!i` integers (server-lua a392e127): decimal or 0x hex, with an optional sign. */
+function parseInteger(payload: string, original: string) {
+  const match = /^([+-]?)(0x[0-9a-f]+|\d+)$/i.exec(payload)
+
+  if (!match) {
+    throw new Error(`malformed tagged integer: ${original}`)
+  }
+
+  const magnitude = Number(match[2])
+
+  return match[1] === "-" ? -magnitude : magnitude
 }
 
 function parseVector(payload: string, original: string, codec: ResolvedCodec) {
@@ -669,6 +705,9 @@ function decodeTaggedKey(key: string, codec: ResolvedCodec) {
 
       return String(num)
     }
+
+    case "i":
+      return String(parseInteger(payload, key))
 
     case "b":
       return payload === "1" ? "true" : "false"

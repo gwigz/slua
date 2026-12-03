@@ -1819,6 +1819,43 @@ describe("optimize: inlineLocals", () => {
 })
 
 describe("optimize: minifyNames", () => {
+  it("never shadows an outer name an inner block still uses", () => {
+    const lua = transpileWithOptimize(
+      `export function run() {
+        let total = 0
+        for (let i = 0; i < 3; i++) {
+          const alpha = 1, bravo = 2, charlie = 3, delta = 4, echo = 5, foxtrot = 6, golf = 7, hotel = 8, india = 9
+          total += alpha + bravo + charlie + delta + echo + foxtrot + golf + hotel + india + i
+        }
+        return total
+      }`,
+      { minifyNames: true },
+    )
+
+    const outer = lua.match(/local (\w+) = 0\n/)![1]
+    const inner = [...lua.matchAll(/local (\w+) = [1-9]\n/g)].map((match) => match[1])
+
+    expect(inner).not.toContain(outer)
+    expect(inner).not.toContain("i")
+  })
+
+  it("names a local function before renaming its body", () => {
+    const lua = transpileWithOptimize(
+      `export function outer() {
+        function factorial(value: number): number {
+          return value <= 1 ? 1 : value * factorial(value - 1)
+        }
+        return factorial(5)
+      }`,
+      { minifyNames: true },
+    )
+
+    const name = lua.match(/local function (\w+)\((\w+)\)/)!
+
+    expect(name[1]).not.toBe(name[2])
+    expect(lua).toContain(`* ${name[1]}(${name[2]} - 1)`)
+  })
+
   it("renames locals and parameters while preserving property names", () => {
     const lua = transpileWithOptimize(
       "function test(longName: { value: number }, otherValue: number) { const resultValue = longName.value + otherValue; return resultValue }",
@@ -1852,8 +1889,8 @@ describe("optimize: minifyNames", () => {
     )
 
     expect(lua).toContain("local a = value")
-    expect(lua).toContain("local a = 2")
-    expect(lua).toContain("local b = a")
+    expect(lua).toMatch(/local (\w+) = 2\s+local (\w+) = \1\s+return \2/)
+    expect(lua).toMatch(/end\s+return a\s+end/)
   })
 })
 

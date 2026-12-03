@@ -897,14 +897,25 @@ function rewriteStatementNames(
   let changed = false
 
   if (lua.isVariableDeclarationStatement(stmt)) {
+    // `local function f` is in scope inside its own body; `local x = ...` isn't
+    const namesFirst = lua.isFunctionDefinition(stmt)
+
+    if (namesFirst) {
+      for (const id of stmt.left) {
+        changed = activateIdentifier(id, scope) || changed
+      }
+    }
+
     if (stmt.right) {
       for (const expr of stmt.right) {
         changed = rewriteExpressionNames(expr, scope, blockNames) || changed
       }
     }
 
-    for (const id of stmt.left) {
-      changed = activateIdentifier(id, scope) || changed
+    if (!namesFirst) {
+      for (const id of stmt.left) {
+        changed = activateIdentifier(id, scope) || changed
+      }
     }
   } else if (lua.isAssignmentStatement(stmt)) {
     for (const expr of stmt.left) {
@@ -1116,8 +1127,7 @@ function nextMinifiedName(scope: MinifyScope): string {
     if (
       LUA_RESERVED_NAMES.has(candidate) ||
       SLUA_GLOBAL_NAMES.has(candidate) ||
-      scope.originals.has(candidate) ||
-      scope.used.has(candidate)
+      isTakenInScopeChain(candidate, scope)
     ) {
       continue
     }
@@ -1126,6 +1136,20 @@ function nextMinifiedName(scope: MinifyScope): string {
 
     return candidate
   }
+}
+
+/**
+ * Whether `name` is declared or already given out as an alias in this scope or any
+ * scope around it, where reusing it would shadow a name the block may still read.
+ */
+function isTakenInScopeChain(name: string, scope: MinifyScope) {
+  for (let current: MinifyScope | undefined = scope; current; current = current.parent) {
+    if (current.originals.has(name) || current.used.has(name)) {
+      return true
+    }
+  }
+
+  return false
 }
 
 function minifiedNameForIndex(index: number): string {

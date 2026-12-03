@@ -738,13 +738,11 @@ describe("JSON transforms", () => {
   })
 })
 
-describe("JSON transform arguments", () => {
-  function jsonErrors(code: string) {
-    return emitDiagnostics({ "main.ts": code }, {}).filter(
-      (diagnostic) => diagnostic.code === 90021,
-    )
-  }
+function jsonErrors(code: string) {
+  return emitDiagnostics({ "main.ts": code }, {}).filter((diagnostic) => diagnostic.code === 90021)
+}
 
+describe("JSON transform arguments", () => {
   it("reports a reviver or an indent that lljson can't take", () => {
     const lua = transpileSimple(
       "declare const s: string;\nconst a = JSON.parse(s, (key, value) => value)\nconst b = JSON.stringify({ a: 1 }, null, 2)",

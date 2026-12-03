@@ -7770,23 +7770,25 @@ interface PrimTypeShapeNameMap {
 }
 
 /** Recursive type that validates a flat parameter list for PrimParam constants. */
-type ParsePrimParams<T extends readonly unknown[]> = T extends readonly []
-  ? []
-  : T extends readonly [infer K, ...infer Rest]
-    ? K extends typeof PRIM_TYPE
-      ? Rest extends readonly [infer S, ...infer ShapeRest]
-        ? S extends keyof PrimTypeShapeMap
-          ? ShapeRest extends readonly [...PrimTypeShapeMap[S], ...infer Remaining]
-            ? [flag: K, shape: S, ...PrimTypeShapeMap[S], ...ParsePrimParams<Remaining>]
-            : TypedListError<`invalid arguments after ${PrimTypeShapeNameMap[S & keyof PrimTypeShapeNameMap]}`>
-          : TypedListError<`unknown shape type ${S & (string | number)}`>
-        : never
-      : K extends keyof PrimParamMap
-        ? Rest extends readonly [...PrimParamMap[K], ...infer Remaining]
-          ? [flag: K, ...PrimParamMap[K], ...ParsePrimParams<Remaining>]
-          : TypedListError<`invalid arguments after ${PrimParamNameMap[K & keyof PrimParamNameMap]}`>
-        : TypedListError<`unknown parameter flag ${K & (string | number)}`>
-    : never
+type ParsePrimParams<T extends readonly unknown[]> = number extends T["length"]
+  ? T
+  : T extends readonly []
+    ? []
+    : T extends readonly [infer K, ...infer Rest]
+      ? K extends typeof PRIM_TYPE
+        ? Rest extends readonly [infer S, ...infer ShapeRest]
+          ? S extends keyof PrimTypeShapeMap
+            ? ShapeRest extends readonly [...PrimTypeShapeMap[S], ...infer Remaining]
+              ? [flag: K, shape: S, ...PrimTypeShapeMap[S], ...ParsePrimParams<Remaining>]
+              : TypedListError<`invalid arguments after ${PrimTypeShapeNameMap[S & keyof PrimTypeShapeNameMap]}`>
+            : TypedListError<`unknown shape type ${S & (string | number)}`>
+          : never
+        : K extends keyof PrimParamMap
+          ? Rest extends readonly [...PrimParamMap[K], ...infer Remaining]
+            ? [flag: K, ...PrimParamMap[K], ...ParsePrimParams<Remaining>]
+            : TypedListError<`invalid arguments after ${PrimParamNameMap[K & keyof PrimParamNameMap]}`>
+          : TypedListError<`unknown parameter flag ${K & (string | number)}`>
+      : never
 
 /** Maps each constant to the tuple of arguments that follow it. */
 interface PrimParamGetMap {
@@ -7883,15 +7885,17 @@ interface PrimParamGetNameMap {
 }
 
 /** Recursive type that validates a flat parameter list for PrimParamGet constants. */
-type ParsePrimParamGets<T extends readonly unknown[]> = T extends readonly []
-  ? []
-  : T extends readonly [infer K, ...infer Rest]
-    ? K extends keyof PrimParamGetMap
-      ? Rest extends readonly [...PrimParamGetMap[K], ...infer Remaining]
-        ? [flag: K, ...PrimParamGetMap[K], ...ParsePrimParamGets<Remaining>]
-        : TypedListError<`invalid arguments after ${PrimParamGetNameMap[K & keyof PrimParamGetNameMap]}`>
-      : TypedListError<`unknown parameter flag ${K & (string | number)}`>
-    : never
+type ParsePrimParamGets<T extends readonly unknown[]> = number extends T["length"]
+  ? T
+  : T extends readonly []
+    ? []
+    : T extends readonly [infer K, ...infer Rest]
+      ? K extends keyof PrimParamGetMap
+        ? Rest extends readonly [...PrimParamGetMap[K], ...infer Remaining]
+          ? [flag: K, ...PrimParamGetMap[K], ...ParsePrimParamGets<Remaining>]
+          : TypedListError<`invalid arguments after ${PrimParamGetNameMap[K & keyof PrimParamGetNameMap]}`>
+        : TypedListError<`unknown parameter flag ${K & (string | number)}`>
+      : never
 
 /** Maps each PrimParamGet constant to the tuple of values it returns. */
 interface PrimParamGetReturnMap {
@@ -8144,15 +8148,17 @@ interface HttpParamNameMap {
 }
 
 /** Recursive type that validates a flat parameter list for HttpParam constants. */
-type ParseHttpParams<T extends readonly unknown[]> = T extends readonly []
-  ? []
-  : T extends readonly [infer K, ...infer Rest]
-    ? K extends keyof HttpParamMap
-      ? Rest extends readonly [...HttpParamMap[K], ...infer Remaining]
-        ? [flag: K, ...HttpParamMap[K], ...ParseHttpParams<Remaining>]
-        : TypedListError<`invalid arguments after ${HttpParamNameMap[K & keyof HttpParamNameMap]}`>
-      : TypedListError<`unknown parameter flag ${K & (string | number)}`>
-    : never
+type ParseHttpParams<T extends readonly unknown[]> = number extends T["length"]
+  ? T
+  : T extends readonly []
+    ? []
+    : T extends readonly [infer K, ...infer Rest]
+      ? K extends keyof HttpParamMap
+        ? Rest extends readonly [...HttpParamMap[K], ...infer Remaining]
+          ? [flag: K, ...HttpParamMap[K], ...ParseHttpParams<Remaining>]
+          : TypedListError<`invalid arguments after ${HttpParamNameMap[K & keyof HttpParamNameMap]}`>
+        : TypedListError<`unknown parameter flag ${K & (string | number)}`>
+      : never
 
 /** Maps each constant to the tuple of arguments that follow it. */
 interface ParticleSystemParamMap {
@@ -8217,15 +8223,17 @@ interface ParticleSystemParamNameMap {
 }
 
 /** Recursive type that validates a flat parameter list for ParticleSystemParam constants. */
-type ParseParticleSystemParams<T extends readonly unknown[]> = T extends readonly []
-  ? []
-  : T extends readonly [infer K, ...infer Rest]
-    ? K extends keyof ParticleSystemParamMap
-      ? Rest extends readonly [...ParticleSystemParamMap[K], ...infer Remaining]
-        ? [flag: K, ...ParticleSystemParamMap[K], ...ParseParticleSystemParams<Remaining>]
-        : TypedListError<`invalid arguments after ${ParticleSystemParamNameMap[K & keyof ParticleSystemParamNameMap]}`>
-      : TypedListError<`unknown parameter flag ${K & (string | number)}`>
-    : never
+type ParseParticleSystemParams<T extends readonly unknown[]> = number extends T["length"]
+  ? T
+  : T extends readonly []
+    ? []
+    : T extends readonly [infer K, ...infer Rest]
+      ? K extends keyof ParticleSystemParamMap
+        ? Rest extends readonly [...ParticleSystemParamMap[K], ...infer Remaining]
+          ? [flag: K, ...ParticleSystemParamMap[K], ...ParseParticleSystemParams<Remaining>]
+          : TypedListError<`invalid arguments after ${ParticleSystemParamNameMap[K & keyof ParticleSystemParamNameMap]}`>
+        : TypedListError<`unknown parameter flag ${K & (string | number)}`>
+      : never
 
 /** Maps each constant to the tuple of arguments that follow it. */
 interface CameraParamMap {
@@ -8264,15 +8272,17 @@ interface CameraParamNameMap {
 }
 
 /** Recursive type that validates a flat parameter list for CameraParam constants. */
-type ParseCameraParams<T extends readonly unknown[]> = T extends readonly []
-  ? []
-  : T extends readonly [infer K, ...infer Rest]
-    ? K extends keyof CameraParamMap
-      ? Rest extends readonly [...CameraParamMap[K], ...infer Remaining]
-        ? [flag: K, ...CameraParamMap[K], ...ParseCameraParams<Remaining>]
-        : TypedListError<`invalid arguments after ${CameraParamNameMap[K & keyof CameraParamNameMap]}`>
-      : TypedListError<`unknown parameter flag ${K & (string | number)}`>
-    : never
+type ParseCameraParams<T extends readonly unknown[]> = number extends T["length"]
+  ? T
+  : T extends readonly []
+    ? []
+    : T extends readonly [infer K, ...infer Rest]
+      ? K extends keyof CameraParamMap
+        ? Rest extends readonly [...CameraParamMap[K], ...infer Remaining]
+          ? [flag: K, ...CameraParamMap[K], ...ParseCameraParams<Remaining>]
+          : TypedListError<`invalid arguments after ${CameraParamNameMap[K & keyof CameraParamNameMap]}`>
+        : TypedListError<`unknown parameter flag ${K & (string | number)}`>
+      : never
 
 /** Maps each constant to the tuple of arguments that follow it. */
 interface CastRayParamMap {
@@ -8291,15 +8301,17 @@ interface CastRayParamNameMap {
 }
 
 /** Recursive type that validates a flat parameter list for CastRayParam constants. */
-type ParseCastRayParams<T extends readonly unknown[]> = T extends readonly []
-  ? []
-  : T extends readonly [infer K, ...infer Rest]
-    ? K extends keyof CastRayParamMap
-      ? Rest extends readonly [...CastRayParamMap[K], ...infer Remaining]
-        ? [flag: K, ...CastRayParamMap[K], ...ParseCastRayParams<Remaining>]
-        : TypedListError<`invalid arguments after ${CastRayParamNameMap[K & keyof CastRayParamNameMap]}`>
-      : TypedListError<`unknown parameter flag ${K & (string | number)}`>
-    : never
+type ParseCastRayParams<T extends readonly unknown[]> = number extends T["length"]
+  ? T
+  : T extends readonly []
+    ? []
+    : T extends readonly [infer K, ...infer Rest]
+      ? K extends keyof CastRayParamMap
+        ? Rest extends readonly [...CastRayParamMap[K], ...infer Remaining]
+          ? [flag: K, ...CastRayParamMap[K], ...ParseCastRayParams<Remaining>]
+          : TypedListError<`invalid arguments after ${CastRayParamNameMap[K & keyof CastRayParamNameMap]}`>
+        : TypedListError<`unknown parameter flag ${K & (string | number)}`>
+      : never
 
 /** Maps each constant to the tuple of arguments that follow it. */
 interface CharacterParamMap {
@@ -8336,15 +8348,17 @@ interface CharacterParamNameMap {
 }
 
 /** Recursive type that validates a flat parameter list for CharacterParam constants. */
-type ParseCharacterParams<T extends readonly unknown[]> = T extends readonly []
-  ? []
-  : T extends readonly [infer K, ...infer Rest]
-    ? K extends keyof CharacterParamMap
-      ? Rest extends readonly [...CharacterParamMap[K], ...infer Remaining]
-        ? [flag: K, ...CharacterParamMap[K], ...ParseCharacterParams<Remaining>]
-        : TypedListError<`invalid arguments after ${CharacterParamNameMap[K & keyof CharacterParamNameMap]}`>
-      : TypedListError<`unknown parameter flag ${K & (string | number)}`>
-    : never
+type ParseCharacterParams<T extends readonly unknown[]> = number extends T["length"]
+  ? T
+  : T extends readonly []
+    ? []
+    : T extends readonly [infer K, ...infer Rest]
+      ? K extends keyof CharacterParamMap
+        ? Rest extends readonly [...CharacterParamMap[K], ...infer Remaining]
+          ? [flag: K, ...CharacterParamMap[K], ...ParseCharacterParams<Remaining>]
+          : TypedListError<`invalid arguments after ${CharacterParamNameMap[K & keyof CharacterParamNameMap]}`>
+        : TypedListError<`unknown parameter flag ${K & (string | number)}`>
+      : never
 
 /** Maps each constant to the tuple of arguments that follow it. */
 interface RezParamMap {
@@ -8381,15 +8395,17 @@ interface RezParamNameMap {
 }
 
 /** Recursive type that validates a flat parameter list for RezParam constants. */
-type ParseRezParams<T extends readonly unknown[]> = T extends readonly []
-  ? []
-  : T extends readonly [infer K, ...infer Rest]
-    ? K extends keyof RezParamMap
-      ? Rest extends readonly [...RezParamMap[K], ...infer Remaining]
-        ? [flag: K, ...RezParamMap[K], ...ParseRezParams<Remaining>]
-        : TypedListError<`invalid arguments after ${RezParamNameMap[K & keyof RezParamNameMap]}`>
-      : TypedListError<`unknown parameter flag ${K & (string | number)}`>
-    : never
+type ParseRezParams<T extends readonly unknown[]> = number extends T["length"]
+  ? T
+  : T extends readonly []
+    ? []
+    : T extends readonly [infer K, ...infer Rest]
+      ? K extends keyof RezParamMap
+        ? Rest extends readonly [...RezParamMap[K], ...infer Remaining]
+          ? [flag: K, ...RezParamMap[K], ...ParseRezParams<Remaining>]
+          : TypedListError<`invalid arguments after ${RezParamNameMap[K & keyof RezParamNameMap]}`>
+        : TypedListError<`unknown parameter flag ${K & (string | number)}`>
+      : never
 
 /** Valid constants for ObjectDetail functions. */
 type ObjectDetailFlag =
@@ -8600,15 +8616,17 @@ interface GltfOverrideParamNameMap {
 }
 
 /** Recursive type that validates a flat parameter list for GltfOverrideParam constants. */
-type ParseGltfOverrideParams<T extends readonly unknown[]> = T extends readonly []
-  ? []
-  : T extends readonly [infer K, ...infer Rest]
-    ? K extends keyof GltfOverrideParamMap
-      ? Rest extends readonly [...GltfOverrideParamMap[K], ...infer Remaining]
-        ? [flag: K, ...GltfOverrideParamMap[K], ...ParseGltfOverrideParams<Remaining>]
-        : TypedListError<`invalid arguments after ${GltfOverrideParamNameMap[K & keyof GltfOverrideParamNameMap]}`>
-      : TypedListError<`unknown parameter flag ${K & (string | number)}`>
-    : never
+type ParseGltfOverrideParams<T extends readonly unknown[]> = number extends T["length"]
+  ? T
+  : T extends readonly []
+    ? []
+    : T extends readonly [infer K, ...infer Rest]
+      ? K extends keyof GltfOverrideParamMap
+        ? Rest extends readonly [...GltfOverrideParamMap[K], ...infer Remaining]
+          ? [flag: K, ...GltfOverrideParamMap[K], ...ParseGltfOverrideParams<Remaining>]
+          : TypedListError<`invalid arguments after ${GltfOverrideParamNameMap[K & keyof GltfOverrideParamNameMap]}`>
+        : TypedListError<`unknown parameter flag ${K & (string | number)}`>
+      : never
 
 /** Valid constants for MediaParam functions. */
 type MediaParamFlag =

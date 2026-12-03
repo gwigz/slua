@@ -1797,6 +1797,8 @@ export function emitAll(
         `/** Recursive type that validates a flat parameter list for ${set.name} constants. */`,
       )
       lines.push(`type ${parseName}<T extends readonly unknown[]> =`)
+      // A list built at runtime has no fixed length to check, so it passes as it is
+      lines.push('  number extends T["length"] ? T :')
       lines.push("  T extends readonly [] ? [] :")
       lines.push("  T extends readonly [infer K, ...infer Rest]")
 

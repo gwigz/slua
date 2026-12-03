@@ -176,3 +176,18 @@ describe("asset parameters", () => {
     ).toEqual([])
   })
 })
+
+describe("typed lists", () => {
+  it("accept a list built at runtime", () => {
+    expect(
+      typeErrors(`
+        declare const rules: list
+        ll.SetLinkPrimitiveParamsFast(LINK_THIS, rules)
+      `),
+    ).toEqual([])
+  })
+
+  it("still check a literal list", () => {
+    expect(typeErrors("ll.SetLinkPrimitiveParamsFast(LINK_THIS, [PRIM_COLOR, 0])")).not.toEqual([])
+  })
+})

@@ -85,6 +85,11 @@ describe("parseCliArgs", () => {
     expect(() => parseCliArgs(["--install", "--no-install"])).toThrow(CliUsageError)
   })
 
+  it("parses --force", () => {
+    expect(parseCliArgs([]).force).toBe(false)
+    expect(parseCliArgs(["--force"]).force).toBe(true)
+  })
+
   it("parses --yes, --help, and --version", () => {
     expect(parseCliArgs(["-y"]).yes).toBe(true)
     expect(parseCliArgs(["-h"]).help).toBe(true)

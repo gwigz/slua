@@ -33,6 +33,7 @@ bunx @gwigz/slua-create my-project
 -e, --extras <list>            comma-separated extras, or "none"; repeatable
     --git / --no-git           initialize a git repository (default: git)
     --install / --no-install   install dependencies (default: install)
+    --force                    write into a directory that already has files
 -y, --yes                      accept defaults for all unanswered prompts
 -h, --help                     show this help
 -v, --version                  show version

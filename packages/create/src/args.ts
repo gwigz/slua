@@ -9,6 +9,8 @@ export interface CliFlags {
   extras?: (keyof Extras)[]
   git?: boolean
   install?: boolean
+  /** Write into a directory that already has files in it */
+  force: boolean
   yes: boolean
   help: boolean
   version: boolean
@@ -38,6 +40,7 @@ Options:
                                  (${EXTRA_NAMES.join(", ")})
       --git / --no-git           initialize a git repository (default: git)
       --install / --no-install   install dependencies (default: install)
+      --force                    write into a directory that already has files
   -y, --yes                      accept defaults for all unanswered prompts
   -h, --help                     show this help
   -v, --version                  show version
@@ -119,6 +122,7 @@ function rawParse(argv: string[]) {
         install: { type: "boolean" },
         "no-install": { type: "boolean" },
         yes: { type: "boolean", short: "y", default: false },
+        force: { type: "boolean", default: false },
       },
     })
   } catch (error) {
@@ -157,6 +161,7 @@ export function parseCliArgs(argv: string[]): CliFlags {
     extras: parseExtras(values.extras),
     git: resolveNegatable("git", values.git, values["no-git"]),
     install: resolveNegatable("install", values.install, values["no-install"]),
+    force: values.force,
     yes: values.yes,
     help: values.help,
     version: values.version,

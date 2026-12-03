@@ -194,7 +194,8 @@ const BASE_OPTIONS: tstl.CompilerOptions = {
   luaLibImport: tstl.LuaLibImportKind.RequireMinimal,
   noHeader: true,
   noImplicitSelf: true,
-  noImplicitGlobalVariables: true,${jsxOptions}
+  noImplicitGlobalVariables: true,
+  sourceMap: true,${jsxOptions}
   luaPlugins: [
 ${pluginLine}
     { name: "@gwigz/tstl-bundle-flatten", shake: true },

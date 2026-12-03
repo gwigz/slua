@@ -6,7 +6,7 @@ import { confirm, intro, isCancel, outro } from "@clack/prompts"
 import pc from "picocolors"
 import { CliUsageError, helpText, parseCliArgs } from "./args.js"
 import { runPrompts } from "./prompts.js"
-import { install, scaffold } from "./scaffold.js"
+import { assertScaffoldable, install, scaffold } from "./scaffold.js"
 
 async function main() {
   const flags = parseCliArgs(process.argv.slice(2))
@@ -33,6 +33,8 @@ async function main() {
     outro(pc.red("Operation cancelled."))
     process.exit(0)
   }
+
+  assertScaffoldable(options.directory, flags.force)
 
   await scaffold(options)
 

@@ -2,6 +2,16 @@ import { describe, expect, it } from "bun:test"
 import type { Extras, ProjectOptions } from "../prompts"
 import { generateSingleTemplate } from "./single"
 import { generateMultiTemplate } from "./multi"
+import { VERSIONS } from "./versions"
+import { readFileSync } from "node:fs"
+import { resolve } from "node:path"
+
+const WORKSPACE_PACKAGES: Record<string, string> = {
+  "@gwigz/slua-tstl-plugin": "tstl-plugin",
+  "@gwigz/slua-types": "types",
+  "@gwigz/slua-viewer-client": "viewer-client",
+  "@gwigz/slua-oxlint-config": "oxlint-config",
+}
 
 const NO_EXTRAS: Extras = {
   jsx: false,
@@ -72,6 +82,29 @@ describe("single template", () => {
     }
   })
 
+  it("has the multi build write source maps, which it configures itself", () => {
+    const build = generateMultiTemplate(options({ template: "multi" }))["build.ts"]
+
+    expect(build).toContain("sourceMap: true")
+  })
+
+  it("pins workspace packages to ranges their current versions satisfy", () => {
+    for (const [name, range] of Object.entries(VERSIONS)) {
+      const dir = WORKSPACE_PACKAGES[name]
+
+      if (dir) {
+        const { version } = JSON.parse(
+          readFileSync(resolve(import.meta.dir, `../../../${dir}/package.json`), "utf-8"),
+        )
+
+        expect({ name, satisfied: Bun.semver.satisfies(version, range) }).toEqual({
+          name,
+          satisfied: true,
+        })
+      }
+    }
+  })
+
   it("vendors the utilities module when selected", () => {
     const files = generateSingleTemplate(options({ extras: { ...NO_EXTRAS, utilities: true } }))
 
@@ -99,6 +132,29 @@ describe("multi template", () => {
 
     expect(files["build.ts"]).toContain("LuaLibImportKind.RequireMinimal")
     expect(files["build.ts"]).toContain("@gwigz/tstl-bundle-flatten")
+  })
+
+  it("has the multi build write source maps, which it configures itself", () => {
+    const build = generateMultiTemplate(options({ template: "multi" }))["build.ts"]
+
+    expect(build).toContain("sourceMap: true")
+  })
+
+  it("pins workspace packages to ranges their current versions satisfy", () => {
+    for (const [name, range] of Object.entries(VERSIONS)) {
+      const dir = WORKSPACE_PACKAGES[name]
+
+      if (dir) {
+        const { version } = JSON.parse(
+          readFileSync(resolve(import.meta.dir, `../../../${dir}/package.json`), "utf-8"),
+        )
+
+        expect({ name, satisfied: Bun.semver.satisfies(version, range) }).toEqual({
+          name,
+          satisfied: true,
+        })
+      }
+    }
   })
 
   it("vendors the utilities module when selected", () => {

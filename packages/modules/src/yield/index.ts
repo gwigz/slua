@@ -100,7 +100,9 @@ export function waitFor<E extends keyof LLEventMap>(
       resume(co, false, "timeout")
     })
 
-    return coroutine.yield() as unknown as YieldResult<Parameters<LLEventMap[E]>>
+    // Spread into $multi so every value resume passed comes back; a bare
+    // multi-return here would be packed into a table, as the return type is a union
+    return $multi(...coroutine.yield()) as unknown as YieldResult<Parameters<LLEventMap[E]>>
   }
 
   const handler = LLEvents.on(event, ((...args: any[]) => {
@@ -113,7 +115,7 @@ export function waitFor<E extends keyof LLEventMap>(
     resume(co, args)
   }) as LLEventMap[E])
 
-  return coroutine.yield() as unknown as Parameters<LLEventMap[E]>
+  return $multi(...coroutine.yield()) as unknown as Parameters<LLEventMap[E]>
 }
 
 /**

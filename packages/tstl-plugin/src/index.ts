@@ -618,33 +618,10 @@ function createPlugin(options: SluaPluginOptions = {}): tstl.Plugin {
       // Collapse `() => fn()` to just `fn` when fn has zero parameters.
       // Extra args from the caller are harmlessly ignored by zero-param functions.
       [ts.SyntaxKind.ArrowFunction]: (node: ts.ArrowFunction, context) => {
-        if (node.parameters.length === 0) {
-          let callExpr: ts.CallExpression | undefined
+        const callee = passthroughCallee(node, context.checker)
 
-          if (ts.isCallExpression(node.body)) {
-            callExpr = node.body
-          } else if (ts.isBlock(node.body) && node.body.statements.length === 1) {
-            const stmt = node.body.statements[0]
-
-            if (ts.isExpressionStatement(stmt) && ts.isCallExpression(stmt.expression)) {
-              callExpr = stmt.expression
-            } else if (
-              ts.isReturnStatement(stmt) &&
-              stmt.expression &&
-              ts.isCallExpression(stmt.expression)
-            ) {
-              callExpr = stmt.expression
-            }
-          }
-
-          if (callExpr && callExpr.arguments.length === 0 && ts.isIdentifier(callExpr.expression)) {
-            const type = context.checker.getTypeAtLocation(callExpr.expression)
-            const sigs = type.getCallSignatures()
-
-            if (sigs.length > 0 && sigs.every((s) => s.parameters.length === 0)) {
-              return context.transformExpression(callExpr.expression)
-            }
-          }
+        if (callee) {
+          return context.transformExpression(callee)
         }
 
         return context.superTransformExpression(node)
@@ -893,4 +870,87 @@ function replaceShorthandValues(
       }
     }
   }
+}
+
+/**
+ * The function an arrow only forwards to, so `() => fn()` can emit `fn`. That binds
+ * `fn` when the arrow is created, so the callee must be a function declaration or
+ * a const declared before the arrow. A block body `{ fn() }` drops fn's result,
+ * so it only collapses when fn returns nothing.
+ */
+function passthroughCallee(node: ts.ArrowFunction, checker: ts.TypeChecker) {
+  if (node.parameters.length > 0) {
+    return undefined
+  }
+
+  let call: ts.CallExpression | undefined
+  let dropsResult = false
+
+  if (ts.isCallExpression(node.body)) {
+    call = node.body
+  } else if (ts.isBlock(node.body) && node.body.statements.length === 1) {
+    const statement = node.body.statements[0]
+
+    if (ts.isExpressionStatement(statement) && ts.isCallExpression(statement.expression)) {
+      call = statement.expression
+      dropsResult = true
+    } else if (
+      ts.isReturnStatement(statement) &&
+      statement.expression &&
+      ts.isCallExpression(statement.expression)
+    ) {
+      call = statement.expression
+    }
+  }
+
+  if (!call || call.arguments.length > 0 || !ts.isIdentifier(call.expression)) {
+    return undefined
+  }
+
+  const signatures = checker.getTypeAtLocation(call.expression).getCallSignatures()
+
+  if (signatures.length === 0 || signatures.some((signature) => signature.parameters.length > 0)) {
+    return undefined
+  }
+
+  if (
+    dropsResult &&
+    signatures.some(
+      (signature) =>
+        !(signature.getReturnType().flags & (ts.TypeFlags.Void | ts.TypeFlags.Undefined)),
+    )
+  ) {
+    return undefined
+  }
+
+  return isStableBinding(call.expression, node, checker) ? call.expression : undefined
+}
+
+function isStableBinding(identifier: ts.Identifier, use: ts.Node, checker: ts.TypeChecker) {
+  const declarations = checker.getSymbolAtLocation(identifier)?.declarations ?? []
+
+  return (
+    declarations.length > 0 &&
+    declarations.every((declaration) => {
+      if (
+        ts.isFunctionDeclaration(declaration) ||
+        ts.isImportSpecifier(declaration) ||
+        ts.isImportClause(declaration) ||
+        ts.isNamespaceImport(declaration)
+      ) {
+        return true
+      }
+
+      if (!ts.isVariableDeclaration(declaration)) {
+        return false
+      }
+
+      const isConst = (ts.getCombinedNodeFlags(declaration) & ts.NodeFlags.Const) !== 0
+      const ambient =
+        declaration.getSourceFile().isDeclarationFile ||
+        declaration.getSourceFile() !== use.getSourceFile()
+
+      return isConst && (ambient || declaration.end <= use.pos)
+    })
+  )
 }

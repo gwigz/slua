@@ -2006,6 +2006,47 @@ describe("passthrough arrow closures", () => {
     expect(lua).toContain("function()")
   })
 
+  it("keeps wrapper when the callee is a let that may change", () => {
+    const lua = transpileSimple(`
+      declare function cb(f: () => void): void
+      let handler = () => {}
+      cb(() => handler())
+      handler = () => {}
+    `)
+
+    expect(lua).not.toMatch(/cb\(handler\)/)
+  })
+
+  it("keeps wrapper when the callee is declared after the arrow", () => {
+    const lua = transpileSimple(`
+      declare function cb(f: () => void): void
+      cb(() => later())
+      const later = () => {}
+    `)
+
+    expect(lua).not.toMatch(/cb\(later\)/)
+  })
+
+  it("keeps a block body wrapper when the callee returns a value", () => {
+    const lua = transpileSimple(`
+      declare function next(): number
+      declare function cb(f: () => void): void
+      cb(() => { next() })
+    `)
+
+    expect(lua).not.toMatch(/cb\(next\)/)
+  })
+
+  it("collapses a const callee declared before the arrow", () => {
+    const lua = transpileSimple(`
+      declare function cb(f: () => void): void
+      const tick = () => {}
+      cb(() => tick())
+    `)
+
+    expect(lua).toContain("cb(tick)")
+  })
+
   it("keeps wrapper for property access calls", () => {
     const lua = transpileSimple(
       "declare const obj: { method(): void }\ndeclare function cb(f: () => void): void\ncb(() => obj.method())",

@@ -28,6 +28,9 @@ jobs:
       - run: bun install
       - run: bun run generate
       - run: bun run build
+      - run: bun run lint
+      - run: bun run fmt:check
+      - run: bun run test
 
       - uses: changesets/action@v1
         id: changesets

@@ -197,6 +197,27 @@ describe("loadConfig", () => {
 })
 
 describe("onConfigChanged", () => {
+  it("reloads on every inventory change when the notecard isn't full perm", () => {
+    notecard("settings.yml", ["KEY: original"])
+
+    const g = globalThis as any
+
+    g.ll.GetInventoryKey = () => g.NULL_KEY
+
+    const config = { KEY: "" }
+    let reloads = 0
+
+    onConfigChanged("settings.yml", { config }, () => {
+      reloads++
+    })
+
+    notecard("settings.yml", ["KEY: updated"])
+    emit("changed", CHANGED_INVENTORY)
+
+    expect(reloads).toBe(1)
+    expect(config.KEY).toBe("updated")
+  })
+
   it("fires callback when notecard changes", () => {
     notecard("settings.yml", ["KEY: original"])
 

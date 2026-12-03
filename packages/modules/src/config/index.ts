@@ -306,7 +306,8 @@ export function loadConfig<T extends Record<string, ConfigValue>>(
  *
  * Each time the notecard's inventory key changes, `config` is
  * reset to a snapshot taken at registration time, then re-parsed
- * from the updated notecard, the same object is mutated in-place.
+ * from the updated notecard, the same object is mutated in-place. A notecard
+ * that isn't full perm has no readable key, so it reloads on every inventory change.
  *
  * @typeParam T - Config shape, inferred from `options.config`.
  * @param notecard - Name of the notecard in the object's inventory.
@@ -344,7 +345,9 @@ export function onConfigChanged<T extends Record<string, ConfigValue>>(
 
     const currentKey = ll.GetInventoryKey(notecard)
 
-    if (currentKey === lastKey) {
+    // A notecard that isn't full perm always reads NULL_KEY, so any inventory
+    // change might be an edit to it
+    if (currentKey === lastKey && currentKey !== NULL_KEY) {
       return
     }
 

@@ -1205,6 +1205,13 @@ export function emitAll(
     properties: [{ name: "__bufferBrand", type: "unique symbol", isReadonly: true }],
   })
 
+  sf.addInterface({
+    name: "LuaThread",
+    hasDeclareKeyword: true,
+    docs: ["Opaque Luau coroutine. Create values through the coroutine namespace."],
+    properties: [{ name: "__threadBrand", type: "unique symbol", isReadonly: true }],
+  })
+
   const constructorMap: Record<string, ConstructorInfo> = {}
 
   for (const mod of slua.modules) {

@@ -6,6 +6,11 @@ declare interface buffer {
   readonly __bufferBrand: unique symbol
 }
 
+/** Opaque Luau coroutine. Create values through the coroutine namespace. */
+declare interface LuaThread {
+  readonly __threadBrand: unique symbol
+}
+
 /**
  * A set of four float values. Used to represent rotations and orientations.
  * @customConstructor quaternion.create

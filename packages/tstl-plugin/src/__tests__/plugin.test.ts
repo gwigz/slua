@@ -1468,6 +1468,15 @@ describe("optimize: filter", () => {
     expect(lua).not.toContain("__TS__ArrayFilter")
   })
 
+  it("leaves a callback that reads the index to the lualib", () => {
+    const lua = transpileOptimized(
+      "declare const arr: number[];\nconst result = arr.filter((x, i) => i % 2 === 0)",
+    )
+
+    expect(lua).toContain("__TS__ArrayFilter")
+    expect(lua).not.toContain("ipairs(arr)")
+  })
+
   it("composes with table.find inside filter callback", () => {
     const lua = transpileOptimized(
       "interface Array<T> { includes(searchElement: T): boolean; }\ndeclare const arr: number[];\ndeclare const other: number[];\nconst result = arr.filter(x => other.includes(x))",

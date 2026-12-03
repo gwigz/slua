@@ -107,6 +107,23 @@ function isArrayFilterCall(node: ts.Node, checker: ts.TypeChecker): boolean {
   )
 }
 
+function takesOnlyTheValue(callback: ts.Expression, checker: ts.TypeChecker) {
+  const signatures = checker.getTypeAtLocation(callback).getCallSignatures()
+
+  return (
+    signatures.length > 0 &&
+    signatures.every(
+      (signature) =>
+        signature.parameters.length <= 1 &&
+        !signature.parameters.some((parameter) =>
+          parameter.valueDeclaration && ts.isParameter(parameter.valueDeclaration)
+            ? parameter.valueDeclaration.dotDotDotToken !== undefined
+            : false,
+        ),
+    )
+  )
+}
+
 export function createOptimizeTransforms(filterSkipFiles: Set<string>): CallTransform[] {
   let counter = 0
 
@@ -118,7 +135,11 @@ export function createOptimizeTransforms(filterSkipFiles: Set<string>): CallTran
           return false
         }
 
-        return isMethodCall(node, checker, isArrayType, "filter", 1)
+        // The inlined loop passes only the value, so the callback must not read more
+        return (
+          isMethodCall(node, checker, isArrayType, "filter", 1) &&
+          takesOnlyTheValue(node.arguments[0], checker)
+        )
       },
       emit: (node, context) => {
         const n = counter++

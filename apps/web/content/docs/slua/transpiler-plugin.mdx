@@ -465,6 +465,8 @@ Emits bare `string.find` / `table.find` for `indexOf` presence checks instead of
 | `arr.indexOf(x) >= 0`   | `table.find(arr, x)`             |
 | `arr.indexOf(x) === -1` | `not table.find(arr, x)`         |
 
+The bare form is used where only truthiness counts, such as an `if`, `while` or ternary condition or the operand of `!`. Anywhere else, such as `const found = s.indexOf(x) >= 0` or a `return`, it becomes `string.find(...) ~= nil` so the value is a boolean.
+
 Bare `indexOf` calls without a comparison still emit `(find or 0) - 1` to retain 0-index style responses. As with the other `string.find` paths, the `1, true` arguments are dropped when `x` is a magic-free string literal.
 
 ### `shortenTemps`

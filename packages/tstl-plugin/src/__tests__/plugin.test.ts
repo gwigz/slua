@@ -1626,6 +1626,33 @@ describe("optimize: indexOf", () => {
     expect(lua).not.toContain("- 1")
   })
 
+  it("compares with nil when the presence check is a value", () => {
+    const lua = transpileOptimized(`
+      declare const s: string
+      const found = s.indexOf("x") >= 0
+      function has(y: string) {
+        return s.indexOf(y) !== -1
+      }
+    `)
+
+    expect(lua).toContain('found = string.find(s, "x") ~= nil')
+    expect(lua).toContain("return string.find(s, y, 1, true) ~= nil")
+  })
+
+  it("keeps a bare find in conditions", () => {
+    const lua = transpileOptimized(`
+      declare const s: string
+      if (s.indexOf("x") >= 0 && s.length > 2) {
+        print(1)
+      }
+      const pick = s.indexOf("y") >= 0 ? 1 : 2
+    `)
+
+    expect(lua).toMatch(/if string\.find\(s, "x"\) and/)
+    expect(lua).toContain('if string.find(s, "y") then 1 else 2')
+    expect(lua).not.toContain("~= nil")
+  })
+
   it("keeps the plain-text flag for s.indexOf(magic) >= 0", () => {
     const lua = transpileOptimized('declare const s: string;\nconst b = s.indexOf("a.b") >= 0')
 

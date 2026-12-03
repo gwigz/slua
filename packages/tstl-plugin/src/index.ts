@@ -311,9 +311,19 @@ function createPlugin(options: SluaPluginOptions = {}): tstl.Plugin {
               ? createStringFindCall(receiver, arg, node)
               : createNamespacedCall("table", "find", [receiver, arg], node)
 
-            return presence.negate
-              ? tstl.createUnaryExpression(findCall, tstl.SyntaxKind.NotOperator, node)
-              : findCall
+            if (presence.negate) {
+              return tstl.createUnaryExpression(findCall, tstl.SyntaxKind.NotOperator, node)
+            }
+
+            // A bare find is a number or nil, which only stands in for true or false as a condition
+            return isConditionOnly(node)
+              ? findCall
+              : tstl.createBinaryExpression(
+                  findCall,
+                  tstl.createNilLiteral(),
+                  tstl.SyntaxKind.InequalityOperator,
+                  node,
+                )
           }
         }
 
@@ -960,5 +970,36 @@ function isPlainRead(expression: tstl.Expression): boolean {
     tstl.isBinaryExpression(expression) &&
     isPlainRead(expression.left) &&
     isPlainRead(expression.right)
+  )
+}
+
+/** Whether only the truthiness of `node` is used, as in an `if` or `while` condition. */
+function isConditionOnly(node: ts.Expression): boolean {
+  const parent = node.parent
+
+  if (ts.isParenthesizedExpression(parent)) {
+    return isConditionOnly(parent)
+  }
+
+  if (ts.isPrefixUnaryExpression(parent)) {
+    return parent.operator === ts.SyntaxKind.ExclamationToken
+  }
+
+  if (
+    ts.isBinaryExpression(parent) &&
+    (parent.operatorToken.kind === ts.SyntaxKind.AmpersandAmpersandToken ||
+      parent.operatorToken.kind === ts.SyntaxKind.BarBarToken)
+  ) {
+    return isConditionOnly(parent)
+  }
+
+  if (ts.isConditionalExpression(parent)) {
+    return parent.condition === node
+  }
+
+  return (
+    ((ts.isIfStatement(parent) || ts.isWhileStatement(parent) || ts.isDoStatement(parent)) &&
+      parent.expression === node) ||
+    (ts.isForStatement(parent) && parent.condition === node)
   )
 }

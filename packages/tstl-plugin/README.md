@@ -320,6 +320,8 @@ Emits bare `string.find` / `table.find` for `indexOf` _presence checks_ instead 
 | `arr.indexOf(x) >= 0`   | `table.find(arr, x)`             |
 | `arr.indexOf(x) === -1` | `not table.find(arr, x)`         |
 
+The bare form is used where only truthiness counts, such as an `if`, `while` or ternary condition or the operand of `!`. Anywhere else, such as `const found = s.indexOf(x) >= 0` or a `return`, it becomes `string.find(...) ~= nil` so the value is a boolean.
+
 Bare `indexOf` calls without a comparison will still emit `(find or 0) - 1` to retain 0-index style responses.
 
 ### `shortenTemps`

@@ -871,15 +871,29 @@ function addGlobalVariable(sf: SourceFile, gv: GlobalVariable) {
  * before the general main signature, which is emitted last. Functions without
  * overloads yield a single signature.
  */
-function functionSignatures(fn: FunctionDef) {
+function functionSignatures(fn: FunctionDef, qualifiedName: string) {
+  const override = RETURN_TYPE_OVERRIDES[qualifiedName]
+  const variadicAsArray = ARRAY_RETURN_FUNCTIONS.has(qualifiedName)
+
   const build = (def: FunctionDef | MethodDef) => ({
     parameters: buildParams(def.parameters, false),
-    returnType: mapReturnType(def.returnType ?? "void"),
+    returnType: override ?? mapReturnType(def.returnType ?? "void", { variadicAsArray }),
     typeParameters: cleanTypeParams(def.typeParameters),
     docs: buildDocs(def.comment ?? fn.comment, def.deprecated ?? fn.deprecated),
   })
 
   return [...(fn.overloads ?? []).map(build), build(fn)]
+}
+
+/**
+ * Variadic-return functions still typed as arrays. Typing them as LuaMultiReturn
+ * changes their value-position emit, which slua-projects relies on (gwigz/slua#196).
+ */
+const ARRAY_RETURN_FUNCTIONS = new Set(["string.match"])
+
+/** Return types the YAML can't express. */
+const RETURN_TYPE_OVERRIDES: Record<string, string> = {
+  "string.gmatch": "LuaIterable<LuaMultiReturn<string[]>>",
 }
 
 /**
@@ -903,7 +917,20 @@ function addGlobalFunction(sf: SourceFile, fn: FunctionDef) {
     return
   }
 
-  for (const sig of functionSignatures(fn)) {
+  if (fn.name === "select") {
+    sf.addFunction({
+      name: fn.name,
+      hasDeclareKeyword: true,
+      parameters: [
+        { name: "i", type: '"#"' },
+        { name: "args", isRestParameter: true, type: "any[]" },
+      ],
+      returnType: "number",
+      docs: withNoSelf([{ description: "Returns the number of arguments after `#`." }]),
+    })
+  }
+
+  for (const sig of functionSignatures(fn, fn.name)) {
     sf.addFunction({
       name: fn.name,
       hasDeclareKeyword: true,
@@ -967,7 +994,7 @@ const VARIADIC_OVERLOAD_FUNCTIONS = new Set(["byte", "codepoint"])
  * optional parameter controls single-vs-multi return semantics.
  * e.g. `byte(s: string, i?: number, j?: number): ...number` becomes:
  *   - `byte(s: string, i?: number): number`
- *   - `byte(s: string, i: number, j: number): number[]`
+ *   - `byte(s: string, i: number, j: number): LuaMultiReturn<number[]>`
  */
 function addVariadicOverloads(ns: ModuleDeclaration, fn: FunctionDef) {
   const baseType = mapType(fn.returnType!.slice(3).trim())
@@ -998,7 +1025,7 @@ function addVariadicOverloads(ns: ModuleDeclaration, fn: FunctionDef) {
     name: fn.name,
     isExported: true,
     parameters: buildParams(allRequiredParams, false),
-    returnType: `${baseType}[]`,
+    returnType: `LuaMultiReturn<${baseType}[]>`,
     typeParameters,
   })
 }
@@ -1027,7 +1054,7 @@ function addModuleMembers(ns: ModuleDeclaration, mod: ModuleDef) {
         continue
       }
 
-      for (const sig of functionSignatures(fn)) {
+      for (const sig of functionSignatures(fn, `${mod.name}.${fn.name}`)) {
         ns.addFunction({
           name: fn.name,
           isExported: true,

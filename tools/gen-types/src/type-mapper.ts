@@ -430,7 +430,10 @@ export function mapType(luauType: string): string {
     }
 
     const mappedParams = mapFunctionParams(paramsInner)
-    const mappedReturn = mapReturnType(returnSection)
+
+    // A function type's variadic return may be any number of values, none included,
+    // so a void callback must still be assignable
+    const mappedReturn = returnSection.startsWith("...") ? "any" : mapReturnType(returnSection)
 
     // Add `this: void` so TSTL never inserts a spurious `self` argument
     // when these function types are used as callback parameters.
@@ -508,11 +511,14 @@ export function mapType(luauType: string): string {
  * just mapped normally.
  *
  * Also handles:
- * - Variadic returns `...any` -> `any`
+ * - Variadic returns `...T` -> `LuaMultiReturn<T[]>`, or `T[]` with `variadicAsArray`
  * - Tuple returns with optional suffix `(K, V)?` -> `LuaMultiReturn<[K, V]> | undefined`
  * - Variadic pack returns `R...` -> `any`
  */
-export function mapReturnType(luauType: string): string {
+export function mapReturnType(
+  luauType: string,
+  options: { variadicAsArray?: boolean } = {},
+): string {
   const input = luauType.trim()
 
   // Void
@@ -520,25 +526,11 @@ export function mapReturnType(luauType: string): string {
     return "void"
   }
 
-  // Variadic returns: "...any", "...string", etc. -> the element type
-  // (In TypeScript, we can't have variadic returns, so simplify)
+  // Variadic returns are several Lua values, so destructuring must not unpack a table
   if (input.startsWith("...")) {
-    const varType = input.slice(3).trim()
-    const mapped = mapType(varType)
+    const values = mapVariadicArray(input.slice(3).trim())
 
-    // Parenthesize unions: "...string?" -> "(string | undefined)[]"
-    // Checked before the [] preservation so "string | number[]" is not
-    // mistaken for an array type
-    if (splitTopLevel(mapped, " | ").length > 1) {
-      return `(${mapped})[]`
-    }
-
-    // Strip trailing [] if present (mapType adds it for some types)
-    if (mapped.endsWith("[]")) {
-      return mapped
-    }
-
-    return `${mapped}[]`
+    return options.variadicAsArray ? values : `LuaMultiReturn<${values}>`
   }
 
   // Variadic type pack reference as return: "R..." -> "any"
@@ -581,6 +573,24 @@ export function mapReturnType(luauType: string): string {
 
   // For everything else, delegate to mapType
   return mapType(input)
+}
+
+function mapVariadicArray(elementType: string) {
+  const mapped = mapType(elementType)
+
+  // Parenthesize unions: "...string?" -> "(string | undefined)[]"
+  // Checked before the [] preservation so "string | number[]" is not
+  // mistaken for an array type
+  if (splitTopLevel(mapped, " | ").length > 1) {
+    return `(${mapped})[]`
+  }
+
+  // Strip trailing [] if present (mapType adds it for some types)
+  if (mapped.endsWith("[]")) {
+    return mapped
+  }
+
+  return `${mapped}[]`
 }
 
 /**

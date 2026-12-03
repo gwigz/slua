@@ -1,0 +1,115 @@
+import { describe, it, expect } from "bun:test"
+import { readFileSync } from "node:fs"
+import { resolve } from "node:path"
+import * as ts from "typescript"
+import { transpileFull as transpile, initFull, createFullProgram } from "./helpers"
+
+const TYPES_PATH = resolve(import.meta.dir, "../../../../packages/types/index.d.ts")
+
+const LANG_EXT_PATH = resolve(
+  import.meta.dir,
+  "../../../../node_modules/@typescript-to-lua/language-extensions/index.d.ts",
+)
+
+initFull(readFileSync(TYPES_PATH, "utf-8"), readFileSync(LANG_EXT_PATH, "utf-8"))
+
+function typeErrors(code: string) {
+  const program = createFullProgram(code)
+  const main = program.getSourceFile("main.ts")
+
+  return ts
+    .getPreEmitDiagnostics(program, main)
+    .map((diagnostic) => ts.flattenDiagnosticMessageText(diagnostic.messageText, "\n"))
+}
+
+describe("stdlib multi-return typings", () => {
+  it("destructures select into locals", () => {
+    const code = `
+      declare const a: number
+      declare const b: number
+      const [x, y] = select(1, a, b)
+    `
+
+    expect(typeErrors(code)).toEqual([])
+    expect(transpile(code)).toContain("local x, y = select(1, a, b)")
+  })
+
+  it("types select('#') as a count", () => {
+    expect(typeErrors(`const count: number = select("#", 1, 2)`)).toEqual([])
+  })
+
+  it("destructures unpack and table.unpack into locals", () => {
+    const code = `
+      const values = [1, 2, 3]
+      const [a, b] = unpack(values)
+      const [c, d] = table.unpack(values, 2)
+    `
+
+    expect(typeErrors(code)).toEqual([])
+
+    const lua = transpile(code)
+
+    expect(lua).toContain("local a, b = unpack(values)")
+    expect(lua).toContain("local c, d = table.unpack(values, 2)")
+  })
+
+  it("destructures a byte range and codepoints into locals", () => {
+    const code = `
+      const [first, second] = string.byte("ab", 1, 2)
+      const [cp] = utf8.codepoint("ab", 1, 2)
+      const single: number = string.byte("a")
+    `
+
+    expect(typeErrors(code)).toEqual([])
+
+    const lua = transpile(code)
+
+    expect(lua).toContain('local first, second = string.byte("ab", 1, 2)')
+    expect(lua).toContain('local cp = utf8.codepoint("ab", 1, 2)')
+  })
+
+  it("destructures coroutine.yield into locals", () => {
+    const code = `
+      const co = coroutine.create(() => {
+        const [message, count] = coroutine.yield("ready")
+        print(message, count)
+      })
+    `
+
+    expect(typeErrors(code)).toEqual([])
+    expect(transpile(code)).toContain('local message, count = coroutine.yield("ready")')
+  })
+
+  it("iterates string.gmatch captures", () => {
+    const code = `
+      for (const [key, value] of string.gmatch("a=1,b=2", "(%w+)=(%w+)")) {
+        print(key, value)
+      }
+    `
+
+    expect(typeErrors(code)).toEqual([])
+    expect(transpile(code)).toContain(
+      'for key, value in string.gmatch("a=1,b=2", "(%w+)=(%w+)") do',
+    )
+  })
+
+  it("destructures string.unpack into locals", () => {
+    const code = `const [a, b] = string.unpack("BB", "ab")`
+
+    expect(typeErrors(code)).toEqual([])
+    expect(transpile(code)).toContain('local a, b = string.unpack("BB", "ab")')
+  })
+
+  it("accepts void callbacks for coroutine.create and coroutine.wrap", () => {
+    expect(
+      typeErrors(`
+        const co = coroutine.create(() => {
+          ll.Sleep(1)
+        })
+        const step = coroutine.wrap(() => {
+          ll.Sleep(1)
+        })
+      `),
+    ).toEqual([])
+  })
+})

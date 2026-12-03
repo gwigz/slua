@@ -982,7 +982,9 @@ declare function collectgarbage(option?: "collect"): void
  * Dangerously executes a required module function
  * @noSelf
  */
-declare function dangerouslyexecuterequiredmodule(f: (this: void, ...args: any[]) => any[]): any[]
+declare function dangerouslyexecuterequiredmodule(
+  f: (this: void, ...args: any[]) => any,
+): LuaMultiReturn<any[]>
 
 /**
  * Raises an error with the specified object. The optional level determines which call stack level is blamed for the error.
@@ -1001,7 +1003,7 @@ declare function gcinfo(): number
  * @noSelf
  */
 declare function getfenv(
-  target: ((this: void, ...args: any[]) => any[]) | number,
+  target: ((this: void, ...args: any[]) => any) | number,
 ): Record<string, any>
 
 /**
@@ -1107,10 +1109,16 @@ declare function rawset<K, V>(t: Record<K, V>, k: K, v: V): Record<K, V>
 declare function require(target: any): any
 
 /**
+ * Returns the number of arguments after `#`.
+ * @noSelf
+ */
+declare function select(i: "#", ...args: any[]): number
+
+/**
  * Returns a subset of arguments starting from the specified index. Supports negative indexing. If index is '#', returns the number of arguments.
  * @noSelf
  */
-declare function select(i: string | number, ...args: any[]): any[]
+declare function select(i: string | number, ...args: any[]): LuaMultiReturn<any[]>
 
 /**
  * Set the scoped environment for the given function.
@@ -1170,7 +1178,7 @@ declare function type<T>(obj: T): string
  * Returns values from an array in the specified index range.
  * @noSelf
  */
-declare function unpack<V>(tab: V[], i?: number, j?: number): V[]
+declare function unpack<V>(tab: V[], i?: number, j?: number): LuaMultiReturn<V[]>
 
 /**
  * Calls function f with the provided arguments, handling errors with err if they occur.
@@ -1329,7 +1337,7 @@ declare namespace buffer {
 /** @noSelf */
 declare namespace coroutine {
   /** Returns a new coroutine that, when resumed, will run function f. */
-  export function create(f: (this: void, ...args: any[]) => any[]): LuaThread
+  export function create(f: (this: void, ...args: any[]) => any): LuaThread
 
   /** Resumes a coroutine. Returns true followed by any values passed to coroutine.yield() or returned by the function. If an error occurs, returns false and the error message. */
   export function resume(co: LuaThread, ...args: any[]): LuaMultiReturn<[boolean, ...args: any[]]>
@@ -1341,12 +1349,10 @@ declare namespace coroutine {
   export function status(co: LuaThread): "running" | "suspended" | "normal" | "dead"
 
   /** Creates a coroutine and returns a function that resumes it. */
-  export function wrap(
-    f: (this: void, ...args: any[]) => any[],
-  ): (this: void, ...args: any[]) => any[]
+  export function wrap(f: (this: void, ...args: any[]) => any): (this: void, ...args: any[]) => any
 
   /** Yields the current coroutine, passing arguments to the resuming code. */
-  export function yield(...args: any[]): any[]
+  export function yield(...args: any[]): LuaMultiReturn<any[]>
 
   /** Returns true if the currently running coroutine can yield. */
   export function isyieldable(): boolean
@@ -1359,17 +1365,17 @@ declare namespace coroutine {
 /** @noSelf */
 declare namespace debug {
   /** Returns information about a stack level. */
-  export function info(level: number, s: string): any[]
+  export function info(level: number, s: string): LuaMultiReturn<any[]>
 
   /** Returns information about a function. */
-  export function info(func: (this: void, ...args: any[]) => any[], s: string): any[]
+  export function info(func: (this: void, ...args: any[]) => any, s: string): LuaMultiReturn<any[]>
 
   /** Returns information about a stack frame or function based on specified format. */
   export function info(
-    co: LuaThread | ((this: void, ...args: any[]) => any[]) | number,
+    co: LuaThread | ((this: void, ...args: any[]) => any) | number,
     level: number,
     s: string,
-  ): any[]
+  ): LuaMultiReturn<any[]>
 
   /** Returns a string with a traceback of the current call stack. */
   export function traceback(msg?: string, level?: number): string
@@ -1642,7 +1648,7 @@ declare namespace string {
   /** Returns the numeric code of every byte in the range start_index..end_index in the string src. Negative indices count backward from the end of the string. */
   export function byte(src: string, startIndex?: number): number
 
-  export function byte(src: string, startIndex: number, endIndex: number): number[]
+  export function byte(src: string, startIndex: number, endIndex: number): LuaMultiReturn<number[]>
 
   /** Constructs and returns a string from the given byte integers. */
   export function char(...args: number[]): string
@@ -1659,7 +1665,7 @@ declare namespace string {
   export function format(formatString: string, ...args: any[]): string
 
   /** Returns an iterator function of all occurences of the regex pattern inside the string src. */
-  export function gmatch(src: string, pattern: string): (this: void) => string[]
+  export function gmatch(src: string, pattern: string): LuaIterable<LuaMultiReturn<string[]>>
 
   /** Returns a copy of src with maxn occurrences of the regex pattern replaced by repl, followed by the total number of substitutions that occurred. repl can be a string, function, or table. */
   export function gsub(
@@ -1697,7 +1703,7 @@ declare namespace string {
   export function sub(src: string, startIndex: number, endIndex?: number): string
 
   /** Decodes a binary string using a pack format, starting from index start and returns a tuple of the decoded values, followed by a number representing the index of the first unread byte. Negative indices count backward from the end of the string. */
-  export function unpack(formatString: string, src: string, start?: number): any[]
+  export function unpack(formatString: string, src: string, start?: number): LuaMultiReturn<any[]>
 
   /** Returns an uppercase copy of the string src. Only converts ASCII characters. Use ll.ToUpper for strings that may contain Unicode. */
   export function upper(src: string): string
@@ -1758,7 +1764,7 @@ declare namespace table {
   export function pack<V>(...args: V[]): { n: number; [index: number]: V }
 
   /** Unpacks array elements into multiple return values. */
-  export function unpack<V>(a: V[], i?: number, j?: number): V[]
+  export function unpack<V>(a: V[], i?: number, j?: number): LuaMultiReturn<V[]>
 
   /** Copies elements [i..j] from src array into dest array starting at [d], overwriting existing elements. */
   export function move<V>(src: V[], i: number, j: number, d: number, dest?: V[]): V[]
@@ -1804,7 +1810,11 @@ declare namespace utf8 {
   /** Returns the ordinals (Unicode copepoint integers) of the characters in the inclusive byte range start_index..end_index in the string src. Negative indices count backward from the end of the string. */
   export function codepoint(src: string, startIndex?: number): number
 
-  export function codepoint(src: string, startIndex: number, endIndex: number): number[]
+  export function codepoint(
+    src: string,
+    startIndex: number,
+    endIndex: number,
+  ): LuaMultiReturn<number[]>
 
   /** Returns the number of Unicode codepoints in the inclusive byte range start_index..end_index of the string src. If the string is not utf8, returns (nil, error index) instead. Negative indices count backward from the end of the string. */
   export function len(

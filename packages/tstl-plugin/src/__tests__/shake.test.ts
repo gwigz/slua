@@ -22,6 +22,21 @@ function internal() { return keep(1) }
     expect(result).not.toContain("remove")
   })
 
+  it("keeps declarations that top-level statements use", () => {
+    const source = `
+const registry: string[] = []
+function add(name: string) { registry.push(name) }
+export function unused() { return 1 }
+add("boot")
+`
+    const result = stripDeadExports(source, new Set())
+
+    expect(result).toContain('add("boot")')
+    expect(result).toContain("function add")
+    expect(result).toContain("const registry")
+    expect(result).not.toContain("unused")
+  })
+
   it("keeps internal functions referenced by surviving exports", () => {
     const source = `
 function helper() { return 1 }

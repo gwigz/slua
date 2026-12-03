@@ -60,6 +60,19 @@ export function stripDeadExports(source: string, survivingExports: Set<string>):
     }
   }
 
+  // Statements that declare nothing always run, so whatever they use stays too
+  for (const stmt of sourceFile.statements) {
+    if (stmtNames.get(stmt)?.length === 0 && !ts.isImportDeclaration(stmt)) {
+      const refs = new Set<string>()
+
+      collectReferences(stmt, declarations, refs)
+
+      for (const ref of refs) {
+        markReachable(ref)
+      }
+    }
+  }
+
   // 4. Remove unreachable declarations
   const transformer: ts.TransformerFactory<ts.SourceFile> = () => {
     return (sf) => {

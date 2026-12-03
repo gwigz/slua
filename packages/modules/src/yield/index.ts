@@ -414,7 +414,8 @@ export function textBox(channel: number, avatarId: UUID, text: string, timeout: 
 // ---------------------------------------------------------------------------
 
 /**
- * Send an HTTP request and yield until the response arrives.
+ * Send an HTTP request and yield until the response arrives. A request the
+ * sim throttles returns `[false, "throttled"]` at once.
  *
  * @define YIELD_HTTP
  */
@@ -479,6 +480,15 @@ function yieldFetch(
   }
 
   const requestId = ll.HTTPRequest(url, params as [], options.body ?? "")
+
+  // A throttled request gets NULL_KEY and no response will ever come
+  if (requestId === NULL_KEY) {
+    return $multi(false, "throttled") as YieldResult<{
+      status: number
+      metadata: list
+      body: string
+    }>
+  }
 
   const handler = LLEvents.on(
     "http_response",

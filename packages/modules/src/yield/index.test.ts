@@ -607,6 +607,17 @@ describe("fetch", () => {
     expect(captured).toEqual({ url: "https://example.com", params: [0, "GET"], body: "" })
   })
 
+  it("reports a throttled request at once", () => {
+    spyOn(g.coroutine, "running").mockReturnValue({ __mock: true })
+
+    const yieldSpy = spyOn(g.coroutine, "yield")
+
+    g.ll.HTTPRequest = () => g.NULL_KEY
+
+    expect(fetch("https://example.com", { timeout: 30 }) as any).toEqual([false, "throttled"])
+    expect(yieldSpy).not.toHaveBeenCalled()
+  })
+
   it("builds the parameter list from options", () => {
     spyOn(g.coroutine, "running").mockReturnValue({ __mock: true })
 

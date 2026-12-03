@@ -88,6 +88,27 @@ describe("throttle", () => {
     expect(calls).toEqual(["a"])
   })
 
+  it("keeps firing after the trailing call throws", () => {
+    const calls: string[] = []
+    const [fn] = throttle((msg: string) => {
+      calls.push(msg)
+
+      if (msg === "b") {
+        throw new Error("boom")
+      }
+    }, 2) as any
+
+    fn("a")
+    fn("b")
+
+    expect(() => tick()).toThrow("boom")
+
+    tick()
+    fn("c")
+
+    expect(calls).toEqual(["a", "b", "c"])
+  })
+
   it("suppresses calls during the window", () => {
     const calls: string[] = []
     const [fn] = throttle((msg: string) => calls.push(msg), 2) as any

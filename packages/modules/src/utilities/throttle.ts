@@ -26,14 +26,16 @@ export function throttle<A extends any[]>(
   let timer: LLTimerCallback | undefined
   let trailing: A | undefined
 
+  // The timer is set before fn runs, so an fn that throws can't leave it
+  // pointing at a one-shot that already fired
   function onExpiry() {
     if (trailing) {
       const args = trailing
 
       trailing = undefined
+      timer = LLTimers.once(seconds, onExpiry)
 
       fn(...args)
-      timer = LLTimers.once(seconds, onExpiry)
     } else {
       timer = undefined
     }
@@ -46,8 +48,9 @@ export function throttle<A extends any[]>(
       return
     }
 
-    fn(...args)
     timer = LLTimers.once(seconds, onExpiry)
+
+    fn(...args)
   }
 
   function cancel() {

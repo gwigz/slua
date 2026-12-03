@@ -1986,6 +1986,65 @@ describe("define", () => {
 
     expect(lua).toContain("OTHER")
   })
+
+  it("leaves a parameter that shares a define's name alone", () => {
+    const lua = transpileWithDefine(
+      `function report(DEBUG: boolean) {
+  if (DEBUG) {
+    ll.OwnerSay("on")
+  }
+  return DEBUG
+}`,
+      { DEBUG: false },
+    )
+
+    expect(lua).toContain("if DEBUG then")
+    expect(lua).toContain('ll.OwnerSay("on")')
+    expect(lua).toContain("return DEBUG")
+  })
+
+  it("leaves a local that shares a define's name alone", () => {
+    const lua = transpileWithDefine(
+      `declare const DEBUG: boolean
+function report() {
+  const DEBUG = 5
+  return DEBUG
+}`,
+      { DEBUG: false },
+    )
+
+    expect(lua).toContain("return DEBUG")
+  })
+
+  it("replaces a shorthand property value", () => {
+    const lua = transpileWithDefine("declare const DEBUG: boolean\nconst options = { DEBUG }", {
+      DEBUG: true,
+    })
+
+    expect(lua).toContain("DEBUG = true")
+    expect(lua).not.toContain("DEBUG = DEBUG")
+  })
+
+  it("folds && and || with JS truthiness", () => {
+    const lua = transpileWithDefine(
+      `declare const LEVEL: number
+declare const ready: boolean
+const both = LEVEL && ready
+const either = LEVEL || ready`,
+      { LEVEL: 0 },
+    )
+
+    expect(lua).toContain("both = 0")
+    expect(lua).toContain("either = ready")
+  })
+
+  it("folds a conditional expression with JS truthiness", () => {
+    const lua = transpileWithDefine("declare const LEVEL: number\nconst pick = LEVEL ? 1 : 2", {
+      LEVEL: 0,
+    })
+
+    expect(lua).toContain("pick = 2")
+  })
 })
 
 describe("@define JSDoc tag", () => {
@@ -2055,6 +2114,36 @@ function helper() { return 1 }`,
 })
 
 describe("dead code elimination", () => {
+  it("keeps a folded branch's locals in their own scope", () => {
+    const lua = transpileWithDefine(
+      `declare const DEBUG: boolean
+function count() {
+  let total = 0
+  if (DEBUG) {
+    let total = 5
+    ll.OwnerSay(tostring(total))
+  }
+  total += 1
+  return total
+}`,
+      { DEBUG: true },
+    )
+
+    expect(lua).toMatch(/local total = 0\s+do\s+local total = 5[\s\S]*end\s+total = total \+ 1/)
+  })
+
+  it("splices a folded branch without locals into its parent", () => {
+    const lua = transpileWithDefine(
+      `declare const DEBUG: boolean
+if (DEBUG) {
+  ll.OwnerSay("on")
+}`,
+      { DEBUG: true },
+    )
+
+    expect(lua).not.toContain("do")
+  })
+
   it("keeps then-branch when condition is true", () => {
     const lua = transpileWithDefine(
       `declare const FEATURE: boolean
@@ -2178,12 +2267,12 @@ if (A) {
     const lua = transpileWithDefine(
       `declare const FEATURE: boolean
 if (FEATURE) {
-  const x = 1
+  ll.OwnerSay("x")
 }`,
       { FEATURE: true },
     )
 
-    expect(lua).toContain("x = 1")
+    expect(lua).toContain('ll.OwnerSay("x")')
     expect(lua).not.toContain("do")
     expect(lua).not.toContain("end")
   })
@@ -2192,14 +2281,14 @@ if (FEATURE) {
     const lua = transpileWithDefine(
       `declare const FEATURE: boolean
 if (FEATURE) {
-  const x = 1
+  ll.OwnerSay("x")
 } else {
-  const y = 2
+  ll.OwnerSay("y")
 }`,
       { FEATURE: false },
     )
 
-    expect(lua).toContain("y = 2")
+    expect(lua).toContain('ll.OwnerSay("y")')
     expect(lua).not.toContain("do")
     expect(lua).not.toContain("end")
   })

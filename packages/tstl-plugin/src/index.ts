@@ -28,7 +28,12 @@ import { matchBuilderChain, emitBuilderChain } from "./builder-transform.js"
 import { matchOptionsCall, emitOptionsCall } from "./options-transform.js"
 import { tryFoldBitwise } from "./fold-bitwise.js"
 import { createOptimizeTransforms, countFilterCalls, ALL_OPTIMIZE } from "./optimize.js"
-import { tryEvaluateCondition, shouldStripDefineGuard } from "./define.js"
+import {
+  defineValueOf,
+  shouldStripDefineGuard,
+  tryEvaluateCondition,
+  tryEvaluateDefine,
+} from "./define.js"
 import {
   checkRulesetKeys,
   renameBindingKeys,
@@ -96,80 +101,58 @@ function createPlugin(options: SluaPluginOptions = {}): tstl.Plugin {
       [ts.SyntaxKind.Identifier]:
         defineMap.size > 0
           ? (node: ts.Identifier, context) => {
-              const value = defineMap.get(node.text)
+              const value = defineValueOf(node, defineMap, context.checker)
 
-              if (value === undefined) {
-                return context.superTransformExpression(node)
-              }
-
-              // Don't replace if this identifier is:
-              // - A property name in a property access (obj.CONFIG_X)
-              // - A declaration name (const CONFIG_X = ...)
-              // - A parameter name
-              // - A property assignment name ({ CONFIG_X: ... })
-              // - A shorthand property assignment name ({ CONFIG_X })
-              const parent = node.parent
-
-              if (ts.isPropertyAccessExpression(parent) && parent.name === node) {
-                return context.superTransformExpression(node)
-              }
-
+              // Property names (obj.CONFIG_X, { CONFIG_X: 1 }) resolve to other symbols,
+              // and a declaration's own name is never transformed as an expression
               if (
-                (ts.isVariableDeclaration(parent) ||
-                  ts.isFunctionDeclaration(parent) ||
-                  ts.isParameter(parent) ||
-                  ts.isEnumMember(parent)) &&
-                parent.name === node
+                value === undefined ||
+                (ts.isPropertyAccessExpression(node.parent) && node.parent.name === node)
               ) {
                 return context.superTransformExpression(node)
               }
 
-              if (ts.isPropertyAssignment(parent) && parent.name === node) {
-                return context.superTransformExpression(node)
-              }
-
-              if (ts.isShorthandPropertyAssignment(parent) && parent.name === node) {
-                return context.superTransformExpression(node)
-              }
-
-              if (typeof value === "boolean") {
-                return tstl.createBooleanLiteral(value, node)
-              }
-
-              if (typeof value === "number") {
-                return tstl.createNumericLiteral(value, node)
-              }
-
-              return tstl.createStringLiteral(value, node)
+              return createDefineLiteral(value, node)
             }
           : undefined,
 
       [ts.SyntaxKind.IfStatement]:
         defineMap.size > 0
           ? (node: ts.IfStatement, context) => {
-              const result = tryEvaluateCondition(node.expression, defineMap)
+              const result = tryEvaluateCondition(node.expression, defineMap, context.checker)
 
               if (result === undefined) {
                 return context.superTransformStatements(node)
               }
 
-              if (result) {
-                const stmts = ts.isBlock(node.thenStatement)
-                  ? [...node.thenStatement.statements]
-                  : [node.thenStatement]
+              const branch = result ? node.thenStatement : node.elseStatement
 
-                return stmts.flatMap((s) => context.transformStatements(s))
+              if (!branch) {
+                return []
               }
 
-              if (node.elseStatement) {
-                const stmts = ts.isBlock(node.elseStatement)
-                  ? [...node.elseStatement.statements]
-                  : [node.elseStatement]
-
-                return stmts.flatMap((s) => context.transformStatements(s))
+              // A block that declares names keeps its own scope (`do ... end`), so its
+              // locals don't leak into the parent; any other branch is spliced in
+              if (!ts.isBlock(branch) || branch.statements.some(declaresName)) {
+                return context.transformStatements(branch)
               }
 
-              return []
+              return branch.statements.flatMap((statement) =>
+                context.transformStatements(statement),
+              )
+            }
+          : undefined,
+
+      [ts.SyntaxKind.ConditionalExpression]:
+        defineMap.size > 0
+          ? (node: ts.ConditionalExpression, context) => {
+              const result = tryEvaluateCondition(node.condition, defineMap, context.checker)
+
+              if (result === undefined) {
+                return context.superTransformExpression(node)
+              }
+
+              return context.transformExpression(result ? node.whenTrue : node.whenFalse)
             }
           : undefined,
 
@@ -201,6 +184,10 @@ function createPlugin(options: SluaPluginOptions = {}): tstl.Plugin {
         const result = context.superTransformExpression(node)
 
         renameObjectLiteralKeys(node, result, context.checker)
+
+        if (defineMap.size > 0 && tstl.isTableExpression(result)) {
+          replaceShorthandDefines(node, result, defineMap, context.checker)
+        }
 
         return result
       },
@@ -252,6 +239,26 @@ function createPlugin(options: SluaPluginOptions = {}): tstl.Plugin {
       },
 
       [ts.SyntaxKind.BinaryExpression]: (node: ts.BinaryExpression, context) => {
+        // `DEFINE && x` and `DEFINE || x` follow JS truthiness, as `if (DEFINE)` does
+        if (
+          defineMap.size > 0 &&
+          (node.operatorToken.kind === ts.SyntaxKind.AmpersandAmpersandToken ||
+            node.operatorToken.kind === ts.SyntaxKind.BarBarToken)
+        ) {
+          const left = tryEvaluateDefine(node.left, defineMap, context.checker)
+
+          if (left !== undefined) {
+            const keepsLeft =
+              node.operatorToken.kind === ts.SyntaxKind.AmpersandAmpersandToken
+                ? !left.value
+                : !!left.value
+
+            return keepsLeft
+              ? createDefineLiteral(left.value, node.left)
+              : context.transformExpression(node.right)
+          }
+        }
+
         if (node.operatorToken.kind === ts.SyntaxKind.InKeyword) {
           const result = context.superTransformExpression(node)
 
@@ -809,3 +816,56 @@ function createPlugin(options: SluaPluginOptions = {}): tstl.Plugin {
 }
 
 export default createPlugin
+
+function createDefineLiteral(value: boolean | number | string, node: ts.Node) {
+  if (typeof value === "boolean") {
+    return tstl.createBooleanLiteral(value, node)
+  }
+
+  if (typeof value === "number") {
+    return tstl.createNumericLiteral(value, node)
+  }
+
+  return tstl.createStringLiteral(value, node)
+}
+
+function declaresName(statement: ts.Statement) {
+  return (
+    ts.isVariableStatement(statement) ||
+    ts.isFunctionDeclaration(statement) ||
+    ts.isClassDeclaration(statement) ||
+    ts.isEnumDeclaration(statement)
+  )
+}
+
+/** TSTL builds `{ DEBUG }` without visiting the identifier, so swap in the define here. */
+function replaceShorthandDefines(
+  node: ts.ObjectLiteralExpression,
+  table: tstl.TableExpression,
+  defineMap: DefineMap,
+  checker: ts.TypeChecker,
+) {
+  for (const property of node.properties) {
+    if (!ts.isShorthandPropertyAssignment(property)) {
+      continue
+    }
+
+    const value = defineValueOf(property.name, defineMap, checker)
+
+    if (value === undefined) {
+      continue
+    }
+
+    for (const field of table.fields) {
+      if (
+        field.key &&
+        tstl.isStringLiteral(field.key) &&
+        field.key.value === property.name.text &&
+        tstl.isIdentifier(field.value) &&
+        field.value.text === property.name.text
+      ) {
+        field.value = createDefineLiteral(value, property)
+      }
+    }
+  }
+}

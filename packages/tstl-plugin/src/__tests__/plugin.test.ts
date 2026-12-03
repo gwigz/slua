@@ -605,6 +605,25 @@ describe("bitwise operators", () => {
       expect(lua).toContain("bit32.rshift(a, 3)")
     })
 
+    it("evaluates a computed target once", () => {
+      const lua = transpileSimple(`
+        declare const arr: number[]
+        declare function idx(): number
+        arr[idx()] |= 4
+        const result = (arr[idx()] <<= 1)
+      `)
+
+      expect(lua.match(/idx\(\)/g)).toHaveLength(2)
+    })
+
+    it("leaves a plain target uncached", () => {
+      const lua = transpileSimple(
+        "declare const flags: number[]; declare const i: number; flags[i] |= 4",
+      )
+
+      expect(lua).toContain("flags[i + 1] = bit32.bor(flags[i + 1], 4)")
+    })
+
     it("handles property access LHS", () => {
       const lua = transpileSimple("declare let obj: {prop: number}; obj.prop &= 3")
 

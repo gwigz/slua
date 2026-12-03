@@ -356,9 +356,7 @@ function createPlugin(options: SluaPluginOptions = {}): tstl.Plugin {
         const compoundFn = COMPOUND_BITWISE_OPS[op]
 
         if (compoundFn) {
-          const left = context.transformExpression(
-            node.left,
-          ) as tstl.AssignmentLeftHandSideExpression
+          const left = transformCompoundTarget(node.left, context)
           const right = context.transformExpression(node.right)
           const call = createBit32Call(compoundFn, [left, right], node)
 
@@ -386,10 +384,7 @@ function createPlugin(options: SluaPluginOptions = {}): tstl.Plugin {
           const compoundFn = COMPOUND_BITWISE_OPS[node.expression.operatorToken.kind]
 
           if (compoundFn) {
-            const left = context.transformExpression(
-              node.expression.left,
-            ) as tstl.AssignmentLeftHandSideExpression
-
+            const left = transformCompoundTarget(node.expression.left, context)
             const right = context.transformExpression(node.expression.right)
             const call = createBit32Call(compoundFn, [left, right], node)
 
@@ -967,4 +962,49 @@ function isStableBinding(identifier: ts.Identifier, use: ts.Node, checker: ts.Ty
 
 function isUnflattenedBuilderRoot(node: ts.Identifier) {
   return ts.isCallExpression(node.parent) && node.parent.expression === node
+}
+
+/**
+ * The target of `a[k] |= x`, which is read and then written. A table or key with
+ * side effects, such as `arr[next()]`, is cached in locals so it runs once.
+ */
+function transformCompoundTarget(
+  target: ts.Expression,
+  context: tstl.TransformationContext,
+): tstl.AssignmentLeftHandSideExpression {
+  const left = context.transformExpression(target) as tstl.AssignmentLeftHandSideExpression
+
+  if (!tstl.isTableIndexExpression(left) || (isPlainRead(left.table) && isPlainRead(left.index))) {
+    return left
+  }
+
+  const table = context.createTempNameForLuaExpression(left.table)
+  const index = context.createTempNameForLuaExpression(left.index)
+
+  context.addPrecedingStatements(
+    tstl.createVariableDeclarationStatement([table, index], [left.table, left.index]),
+  )
+
+  return tstl.createTableIndexExpression(tstl.cloneIdentifier(table), tstl.cloneIdentifier(index))
+}
+
+/** Reads with no side effects: names, literals, field reads and `i + 1` offsets of those. */
+function isPlainRead(expression: tstl.Expression): boolean {
+  if (
+    tstl.isIdentifier(expression) ||
+    tstl.isStringLiteral(expression) ||
+    tstl.isNumericLiteral(expression)
+  ) {
+    return true
+  }
+
+  if (tstl.isTableIndexExpression(expression)) {
+    return isPlainRead(expression.table) && isPlainRead(expression.index)
+  }
+
+  return (
+    tstl.isBinaryExpression(expression) &&
+    isPlainRead(expression.left) &&
+    isPlainRead(expression.right)
+  )
 }

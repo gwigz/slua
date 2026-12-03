@@ -706,7 +706,15 @@ function addEventMap(sf: SourceFile, lsl: LSLDefinitions) {
         const argDef = argObj[argName]
         const sluaType = (argDef as any)["slua-type"]
         const useBool = argDef["bool-semantics"] && argDef.type === "integer"
-        const tsType = useBool ? "boolean" : sluaType ? mapType(sluaType) : mapLslType(argDef.type)
+        const baseType = useBool
+          ? "boolean"
+          : sluaType
+            ? mapType(sluaType)
+            : mapLslType(argDef.type)
+
+        // An inventory item can be named or given by UUID
+        const tsType =
+          argDef["asset-semantics"] && baseType === "string" ? "string | UUID" : baseType
 
         return `${sanitizeParamName(argName)}: ${tsType}`
       })
@@ -1455,7 +1463,15 @@ export function emitAll(
         const argDef = argObj[argName]
         const sluaType = (argDef as any)["slua-type"]
         const useBool = argDef["bool-semantics"] && argDef.type === "integer"
-        const tsType = useBool ? "boolean" : sluaType ? mapType(sluaType) : mapLslType(argDef.type)
+        const baseType = useBool
+          ? "boolean"
+          : sluaType
+            ? mapType(sluaType)
+            : mapLslType(argDef.type)
+
+        // An inventory item can be named or given by UUID
+        const tsType =
+          argDef["asset-semantics"] && baseType === "string" ? "string | UUID" : baseType
         const paramName = sanitizeParamName(argName)
         const tableType = rulesetTableType(lsl, argDef.ruleset)
 

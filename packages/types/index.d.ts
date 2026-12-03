@@ -2038,13 +2038,13 @@ declare namespace ll {
   export function CollisionFilter(name: string, id: UUID, accept: boolean): void
 
   /** Suppresses default collision sounds and replaces default impact sounds with impact_sound at the volume level specified by impact_volume. Supply an empty string to only suppress collision sounds. */
-  export function CollisionSound(impactSound: string, impactVolume: number): void
+  export function CollisionSound(impactSound: string | UUID, impactVolume: number): void
 
   /**
    * Suppresses default collision sprites and replaces them with impact_sprite (which must be in the prim's inventory). Supply an empty string to only suppress collision sprites.
    * @deprecated
    */
-  export function CollisionSprite(impactSprite: string): void
+  export function CollisionSprite(impactSprite: string | UUID): void
 
   /** Returns a hex-encoded hash digest string of message using the specified cryptographic algorithm. */
   export function ComputeHash(message: string, algorithm: string): string
@@ -2251,7 +2251,7 @@ declare namespace ll {
   export function Fabs(val: number): number
 
   /** Asynchronously requests the number of matches of pattern in the notecard name. Returns a key query handle for the dataserver event. */
-  export function FindNotecardTextCount(name: string, pattern: string, options: list): UUID
+  export function FindNotecardTextCount(name: string | UUID, pattern: string, options: list): UUID
 
   /**
    * Synchronously searches the notecard name in the region's cache for matches of pattern, without raising a dataserver event. Returns a strided list of the form [line, column, length, ...] with one stride per match, a list containing NAK if the notecard is not cached, or an empty list if there are no matches.
@@ -2259,7 +2259,7 @@ declare namespace ll {
    * @indexReturn
    */
   export function FindNotecardTextSync(
-    name: string,
+    name: string | UUID,
     pattern: string,
     start: number,
     count: number,
@@ -2530,16 +2530,16 @@ declare namespace ll {
    * Asynchronously requests the text of line in the notecard name. Returns a key query handle for the dataserver event, which receives EOF if line is past the end of the notecard.
    * @indexArg line
    */
-  export function GetNotecardLine(name: string, line: number): UUID
+  export function GetNotecardLine(name: string | UUID, line: number): UUID
 
   /**
    * Synchronously reads the text of line in the notecard name from the region's cache, without raising a dataserver event. Returns NAK if the notecard is not cached, or EOF if line is past the end of the notecard.
    * @indexArg line
    */
-  export function GetNotecardLineSync(name: string, line: number): string
+  export function GetNotecardLineSync(name: string | UUID, line: number): string
 
   /** Asynchronously requests the number of lines in the notecard name. Returns a key query handle for the dataserver event. */
-  export function GetNumberOfNotecardLines(name: string): UUID
+  export function GetNumberOfNotecardLines(name: string | UUID): UUID
 
   /** Returns an integer representing the total number of prims and seated avatars in the linkset containing the script. */
   export function GetNumberOfPrims(): number
@@ -2914,7 +2914,12 @@ declare namespace ll {
   ): void
 
   /** Plays the specified sound on the linked prim link (once or looping) at volume. Only one sound can be attached to a prim at a time; new attachments or calling llStopSound stops previous playback. Controlled by flags. */
-  export function LinkPlaySound(link: number, sound: string, volume: number, flags: number): void
+  export function LinkPlaySound(
+    link: number,
+    sound: string | UUID,
+    volume: number,
+    flags: number,
+  ): void
 
   /** Enables or disables sound queuing on the linked prim link. When set to TRUE, sounds will queue and play in sequence. */
   export function LinkSetSoundQueueing(link: number, queue: boolean): void
@@ -3154,13 +3159,13 @@ declare namespace ll {
   export function LookAt(target: Vector, strength: number, damping: number): void
 
   /** Plays the attached sound looping indefinitely at the specified volume. Only one sound can be attached to a prim at a time; new loops adjust the volume of the currently playing sound without restarting it. */
-  export function LoopSound(sound: string, volume: number): void
+  export function LoopSound(sound: string | UUID, volume: number): void
 
   /** Plays the attached sound looping indefinitely at the specified volume and declares it a Sync Master, forcing slave sounds to synchronize with it. */
-  export function LoopSoundMaster(sound: string, volume: number): void
+  export function LoopSoundMaster(sound: string | UUID, volume: number): void
 
   /** Plays the attached sound looping indefinitely at the specified volume, synchronized to the most audible active Sync Master in range. */
-  export function LoopSoundSlave(sound: string, volume: number): void
+  export function LoopSoundSlave(sound: string | UUID, volume: number): void
 
   /** Returns a string of 32 hex characters representing the MD5 checksum of src salted with nonce (formatted as ':' + nonce). */
   export function MD5String(src: string, nonce: number): string
@@ -3175,7 +3180,7 @@ declare namespace ll {
     vel: number,
     lifetime: number,
     arc: number,
-    texture: string,
+    texture: string | UUID,
     offset: Vector,
   ): void
 
@@ -3189,7 +3194,7 @@ declare namespace ll {
     vel: number,
     lifetime: number,
     arc: number,
-    texture: string,
+    texture: string | UUID,
     offset: Vector,
   ): void
 
@@ -3204,7 +3209,7 @@ declare namespace ll {
     lifetime: number,
     arc: number,
     bounce: number,
-    texture: string,
+    texture: string | UUID,
     offset: Vector,
     bounceOffset: number,
   ): void
@@ -3219,7 +3224,7 @@ declare namespace ll {
     vel: number,
     lifetime: number,
     arc: number,
-    texture: string,
+    texture: string | UUID,
     offset: Vector,
   ): void
 
@@ -3330,10 +3335,10 @@ declare namespace ll {
   ): void
 
   /** Plays the specified sound once at volume, attached to the object. Only one sound can be attached to a prim at a time; new sounds or calling llStopSound stops previous playback. A second call with the same sound adjusts the volume without restarting it. */
-  export function PlaySound(sound: string, volume: number): void
+  export function PlaySound(sound: string | UUID, volume: number): void
 
   /** Plays the attached sound once at volume, synchronized to the next loop point of the most audible active Sync Master. */
-  export function PlaySoundSlave(sound: string, volume: number): void
+  export function PlaySoundSlave(sound: string | UUID, volume: number): void
 
   /**
    * Directs the avatar owning the object to point at the vector pos.
@@ -3348,7 +3353,7 @@ declare namespace ll {
   export function Pow(base: number, exponent: number): number
 
   /** Causes nearby viewers in range to preload the specified sound from the object's inventory to prevent playback delays. */
-  export function PreloadSound(sound: string): void
+  export function PreloadSound(sound: string | UUID): void
 
   /** Directs a pathfinding character to pursue and chase target, configured by the parameters specified in options. */
   export function Pursue(target: UUID, options: list | CharacterPursueParams): void
@@ -3441,13 +3446,13 @@ declare namespace ll {
   export function ReplaceAgentEnvironment(
     agentId: UUID,
     transition: number,
-    environment: string,
+    environment: string | UUID,
   ): number
 
   /** Replaces the environment on the parcel containing position (or the entire region if position is <-1.0, -1.0, -1.0>) for the specified track_no. Modifies day_length and day_offset if specified. Requires edit permissions on the parcel or estate management rights. */
   export function ReplaceEnvironment(
     position: Vector,
-    environment: string,
+    environment: string | UUID,
     trackNo: number,
     dayLength: number,
     dayOffset: number,
@@ -3748,13 +3753,13 @@ declare namespace ll {
   ): void
 
   /** Applies material (UUID or inventory name) to face of the linked prim link. Note: This clears most PRIM_GLTF_* properties on the face except for repeats, offsets, and rotation. */
-  export function SetLinkRenderMaterial(link: number, material: string, face: number): void
+  export function SetLinkRenderMaterial(link: number, material: string | UUID, face: number): void
 
   /** Sets the sit target flags for the linked prim link inside the linkset. */
   export function SetLinkSitFlags(link: number, flags: number): void
 
   /** Applies texture (UUID or inventory name) to face of the linked prim link. */
-  export function SetLinkTexture(link: number, texture: string, face: number): void
+  export function SetLinkTexture(link: number, texture: string | UUID, face: number): void
 
   /** Animates the texture on face of the linked prim link by setting the scale and offset according to mode. Parameters sizex/sizey define frames, start defines the start frame/angle, length defines duration, and rate defines playback speed. */
   export function SetLinkTextureAnim(
@@ -3825,7 +3830,7 @@ declare namespace ll {
   export function SetRemoteScriptAccessPin(pin: number): void
 
   /** Applies material (UUID or inventory name) to face of the prim. Note: This clears most PRIM_GLTF_* properties on the face except for repeats, offsets, and rotation. */
-  export function SetRenderMaterial(material: string, face: number): void
+  export function SetRenderMaterial(material: string | UUID, face: number): void
 
   /** Sets the rotation of the prim to rot. If in a child prim, rot is treated as root-relative; if in the root prim of a non-physical object, rotates the entire object. */
   export function SetRot(rot: Quaternion): void
@@ -3852,7 +3857,7 @@ declare namespace ll {
   export function SetText(text: string, color: Vector, alpha: number): void
 
   /** Applies the Blinn-Phong diffuse texture to face of the prim. */
-  export function SetTexture(texture: string, face: number): void
+  export function SetTexture(texture: string | UUID, face: number): void
 
   /** Animates the texture on face of the prim by setting its scale and offset. mode defines options, sizex/sizey define frames, start defines the start frame/angle, length defines duration, and rate defines playback speed. */
   export function SetTextureAnim(
@@ -3914,13 +3919,13 @@ declare namespace ll {
    * Deprecated (use llPlaySound instead). Plays the specified sound at volume, with options to loop or queue the sound.
    * @deprecated Use 'll.PlaySound' instead.
    */
-  export function Sound(sound: string, volume: number, queue: boolean, loop: boolean): void
+  export function Sound(sound: string | UUID, volume: number, queue: boolean, loop: boolean): void
 
   /**
    * Deprecated (use llPreloadSound instead). Preloads the specified sound on viewers within range.
    * @deprecated Use 'll.PreloadSound' instead.
    */
-  export function SoundPreload(sound: string): void
+  export function SoundPreload(sound: string | UUID): void
 
   /**
    * Returns the square root of val. If negative, return NaN.
@@ -3935,7 +3940,7 @@ declare namespace ll {
   export function StartObjectAnimation(anim: string): void
 
   /** Stops the specified animation anim (inventory, built-in, or UUID) on the avatar who granted the script the PERMISSION_TRIGGER_ANIMATION permission (automatically granted for attached or sat-on objects). */
-  export function StopAnimation(anim: string): void
+  export function StopAnimation(anim: string | UUID): void
 
   /** Stops the hover behavior (such as that initiated by llSetHoverHeight). */
   export function StopHover(): void
@@ -3947,7 +3952,7 @@ declare namespace ll {
   export function StopMoveToTarget(): void
 
   /** Stops the specified animation anim (inventory, built-in, or UUID) on the rigged mesh object associated with the current script. */
-  export function StopObjectAnimation(anim: string): void
+  export function StopObjectAnimation(anim: string | UUID): void
 
   /**
    * Stops the avatar who owns the object from pointing.
@@ -4041,11 +4046,11 @@ declare namespace ll {
   export function TransferOwnership(agent: UUID, flags: number, options: list): number
 
   /** Plays specified sound once at volume, centered at the object's current position but not attached (does not move with the object and cannot be stopped or adjusted). Does not affect attached sounds. */
-  export function TriggerSound(sound: string, volume: number): void
+  export function TriggerSound(sound: string | UUID, volume: number): void
 
   /** Plays the specified sound once at volume, centered at the object but not attached, restricted to the axis-aligned bounding box defined by the coordinates top_north_east and bottom_south_west. */
   export function TriggerSoundLimited(
-    sound: string,
+    sound: string | UUID,
     volume: number,
     topNorthEast: Vector,
     bottomSouthWest: Vector,

@@ -162,6 +162,7 @@ export interface LSLFunction {
       ruleset?: string
       "index-semantics"?: boolean
       "bool-semantics"?: boolean
+      "asset-semantics"?: boolean
     }
   >[]
   tooltip?: string

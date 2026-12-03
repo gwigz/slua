@@ -164,3 +164,15 @@ describe("declarations that resolved to any", () => {
     ).toHaveLength(1)
   })
 })
+
+describe("asset parameters", () => {
+  it("accept an inventory name or a UUID", () => {
+    expect(
+      typeErrors(`
+        declare const sound: UUID
+        ll.PlaySound(sound, 1)
+        ll.PlaySound("chime", 1)
+      `),
+    ).toEqual([])
+  })
+})

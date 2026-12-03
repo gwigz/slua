@@ -643,6 +643,11 @@ export async function connectCommand(
     // restart the same script twice, so this one is a stop rather than a
     // downgrade.
     if (error instanceof SessionAlreadyRunningError) {
+      // The build and the watcher are already up, and the detached build
+      // would outlive this process and keep it from exiting
+      await watcher?.close()
+      stopBuild?.()
+
       throw error
     }
 

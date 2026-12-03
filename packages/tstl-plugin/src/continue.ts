@@ -32,44 +32,12 @@ export function createContinueVisitors(): tstl.Visitors {
     return result
   }
 
-  /** The loop a `continue` here would continue, and the scopes it passes on the way. */
-  function enclosingLoop(context: tstl.TransformationContext) {
-    const passed: Scope[] = []
-
-    for (let i = context.scopeStack.length - 1; i >= 0; i--) {
-      const scope = context.scopeStack[i]
-
-      if (scope.type & ScopeType.Function) {
-        return undefined
-      }
-
-      if (scope.type & ScopeType.Loop) {
-        return { loop: scope, passed }
-      }
-
-      passed.push(scope)
-    }
-
-    return undefined
-  }
-
   function markSwitches(passed: Scope[], loop: Scope) {
     for (const scope of passed) {
       if (scope.type & ScopeType.Switch) {
         switchChecks.set(scope.node, loop.id)
       }
     }
-  }
-
-  function continueStatements(loop: Scope, node?: ts.Node) {
-    return [
-      tstl.createAssignmentStatement(
-        tstl.createIdentifier(`__continue${loop.id}`),
-        tstl.createBooleanLiteral(true),
-        node,
-      ),
-      tstl.createBreakStatement(node),
-    ]
   }
 
   return {
@@ -192,4 +160,36 @@ function needsRepeatContinue(loop: ts.Node) {
   }
 
   return found
+}
+
+/** The loop a `continue` here would continue, and the scopes it passes on the way. */
+function enclosingLoop(context: tstl.TransformationContext) {
+  const passed: Scope[] = []
+
+  for (let i = context.scopeStack.length - 1; i >= 0; i--) {
+    const scope = context.scopeStack[i]
+
+    if (scope.type & ScopeType.Function) {
+      return undefined
+    }
+
+    if (scope.type & ScopeType.Loop) {
+      return { loop: scope, passed }
+    }
+
+    passed.push(scope)
+  }
+
+  return undefined
+}
+
+function continueStatements(loop: Scope, node?: ts.Node) {
+  return [
+    tstl.createAssignmentStatement(
+      tstl.createIdentifier(`__continue${loop.id}`),
+      tstl.createBooleanLiteral(true),
+      node,
+    ),
+    tstl.createBreakStatement(node),
+  ]
 }

@@ -1,3 +1,4 @@
+import { resume } from "./spawn"
 import type { YieldResult } from "./with-timeout"
 
 /**
@@ -22,7 +23,7 @@ export function yieldDataserver(requestId: UUID, timeout: number): YieldResult<s
     LLEvents.off("dataserver", handler)
     LLTimers.off(timer)
 
-    coroutine.resume(co, true, data)
+    resume(co, true, data)
   })
 
   const timer = LLTimers.once(timeout, () => {
@@ -34,7 +35,7 @@ export function yieldDataserver(requestId: UUID, timeout: number): YieldResult<s
 
     LLEvents.off("dataserver", handler)
 
-    coroutine.resume(co, false, "timeout")
+    resume(co, false, "timeout")
   })
 
   return coroutine.yield() as unknown as YieldResult<string>

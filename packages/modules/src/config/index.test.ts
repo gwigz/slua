@@ -291,6 +291,47 @@ describe("loadConfig with lljson", () => {
     ;(globalThis as any).CONFIG_LLJSON_PARSER = true
   })
 
+  it("reports a timeout without decoding", () => {
+    setCoroutineYieldValue([false, "timeout"])
+
+    const config = { CHANNEL: 0 }
+    const results: [boolean, string | undefined][] = []
+
+    loadConfig("missing.json", { config, type: "lljson", timeout: 5 }, (ok, error) => {
+      results.push([ok, error])
+    })
+
+    expect(results).toEqual([[false, "timeout"]])
+    expect(config.CHANNEL).toBe(0)
+  })
+
+  it("reports a notecard that isn't valid JSON", () => {
+    notecard("config.json", ["{not json"])
+
+    const config = { CHANNEL: 0 }
+    const results: [boolean, string | undefined][] = []
+
+    loadConfig("config.json", { config, type: "lljson" }, (ok, error) => {
+      results.push([ok, error])
+    })
+
+    expect(results).toEqual([[false, "invalid notecard"]])
+    expect(config.CHANNEL).toBe(0)
+  })
+
+  it("reports a notecard that doesn't decode to an object", () => {
+    notecard("config.json", ["5"])
+
+    const config = { CHANNEL: 0 }
+    const results: [boolean, string | undefined][] = []
+
+    loadConfig("config.json", { config, type: "lljson" }, (ok, error) => {
+      results.push([ok, error])
+    })
+
+    expect(results).toEqual([[false, "invalid notecard"]])
+  })
+
   it("parses JSON notecard when type is lljson", () => {
     notecard("config.json", ['{"CHANNEL": -123, "MESSAGE": "Hello"}'])
 

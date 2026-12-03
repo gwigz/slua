@@ -47,7 +47,7 @@
 // Core runtime (always included)
 // ---------------------------------------------------------------------------
 
-import { spawn } from "../internal/spawn"
+import { resume, spawn } from "../internal/spawn"
 import type { YieldResult } from "../internal/with-timeout"
 
 /**
@@ -85,7 +85,7 @@ export function waitFor<E extends keyof LLEventMap>(
       LLEvents.off(event, handler)
       LLTimers.off(timer)
 
-      coroutine.resume(co, true, args)
+      resume(co, true, args)
     }) as LLEventMap[E])
 
     const timer = LLTimers.once(timeout, () => {
@@ -97,7 +97,7 @@ export function waitFor<E extends keyof LLEventMap>(
 
       LLEvents.off(event, handler)
 
-      coroutine.resume(co, false, "timeout")
+      resume(co, false, "timeout")
     })
 
     return coroutine.yield() as unknown as YieldResult<Parameters<LLEventMap[E]>>
@@ -110,7 +110,7 @@ export function waitFor<E extends keyof LLEventMap>(
 
     LLEvents.off(event, handler)
 
-    coroutine.resume(co, args)
+    resume(co, args)
   }) as LLEventMap[E])
 
   return coroutine.yield() as unknown as Parameters<LLEventMap[E]>
@@ -122,7 +122,7 @@ export function waitFor<E extends keyof LLEventMap>(
 export function sleep(seconds: number) {
   const co = coroutine.running()!
 
-  LLTimers.once(seconds, () => coroutine.resume(co))
+  LLTimers.once(seconds, () => resume(co))
 
   coroutine.yield()
 }
@@ -350,7 +350,7 @@ function yieldListen(channel: number, avatarId: UUID, timeout: number): YieldRes
     LLTimers.off(timer)
 
     ll.ListenRemove(handle)
-    coroutine.resume(co, true, msg)
+    resume(co, true, msg)
   })
 
   const timer = LLTimers.once(timeout, () => {
@@ -363,7 +363,7 @@ function yieldListen(channel: number, avatarId: UUID, timeout: number): YieldRes
     LLEvents.off("listen", handler)
 
     ll.ListenRemove(handle)
-    coroutine.resume(co, false, "timeout")
+    resume(co, false, "timeout")
   })
 
   return coroutine.yield() as unknown as YieldResult<string>
@@ -482,7 +482,7 @@ function yieldFetch(
       LLEvents.off("http_response", handler)
       LLTimers.off(timer)
 
-      coroutine.resume(co, true, { status, metadata, body: respBody })
+      resume(co, true, { status, metadata, body: respBody })
     },
   )
 
@@ -495,7 +495,7 @@ function yieldFetch(
 
     LLEvents.off("http_response", handler)
 
-    coroutine.resume(co, false, "timeout")
+    resume(co, false, "timeout")
   })
 
   return coroutine.yield() as unknown as YieldResult<{
@@ -538,7 +538,7 @@ export function requestPermissions(
     LLEvents.off("run_time_permissions", handler)
     LLTimers.off(timer)
 
-    coroutine.resume(co, true, flags)
+    resume(co, true, flags)
   })
 
   const timer = LLTimers.once(timeout, () => {
@@ -550,7 +550,7 @@ export function requestPermissions(
 
     LLEvents.off("run_time_permissions", handler)
 
-    coroutine.resume(co, false, "timeout")
+    resume(co, false, "timeout")
   })
 
   return coroutine.yield() as unknown as YieldResult<number>
@@ -584,7 +584,7 @@ export function transferMoney(
       LLEvents.off("transaction_result", handler)
       LLTimers.off(timer)
 
-      coroutine.resume(co, true, { success, message })
+      resume(co, true, { success, message })
     },
   )
 
@@ -597,7 +597,7 @@ export function transferMoney(
 
     LLEvents.off("transaction_result", handler)
 
-    coroutine.resume(co, false, "timeout")
+    resume(co, false, "timeout")
   })
 
   return coroutine.yield() as unknown as YieldResult<{ success: boolean; message: string }>
@@ -641,7 +641,7 @@ export function sensor(
 
     resolved = true
     cleanup()
-    coroutine.resume(co, true, detected)
+    resume(co, true, detected)
   })
 
   const onNoSensor = LLEvents.on("no_sensor", () => {
@@ -651,7 +651,7 @@ export function sensor(
 
     resolved = true
     cleanup()
-    coroutine.resume(co, true, null)
+    resume(co, true, null)
   })
 
   timer = LLTimers.once(timeout, () => {
@@ -661,7 +661,7 @@ export function sensor(
 
     resolved = true
     cleanup()
-    coroutine.resume(co, false, "timeout")
+    resume(co, false, "timeout")
   })
 
   return coroutine.yield() as unknown as YieldResult<DetectedEvent[] | null>

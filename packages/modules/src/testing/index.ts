@@ -586,10 +586,19 @@ const mockCoroutine = {
   resume(co: any, ...args: any[]) {
     co.__lastResumeArgs = args
 
-    // Initial spawn resume, actually run the function
+    // Initial spawn resume, actually run the function. Like SLua, an error
+    // ends the coroutine and comes back as `false, message`.
     if (co.__fn && co.__status === "suspended") {
       co.__status = "running"
-      co.__fn(...args)
+
+      try {
+        co.__fn(...args)
+      } catch (caught) {
+        co.__status = "dead"
+
+        return [false, caught instanceof Error ? caught.message : caught]
+      }
+
       co.__status = "dead"
     }
 
@@ -647,6 +656,8 @@ const GLOBAL_KEYS = [
   "tonumber",
   "lljson",
   "coroutine",
+  "error",
+  "pcall",
   "$multi",
   "CONFIG_YAML_PARSER",
   "CONFIG_LLJSON_PARSER",
@@ -717,6 +728,16 @@ export function setup(): void {
   g.tonumber = mockToNumber
   g.lljson = mockLljson
   g.coroutine = { ...mockCoroutine }
+  g.error = (message: unknown) => {
+    throw message instanceof Error ? message : new Error(String(message))
+  }
+  g.pcall = (fn: (...args: any[]) => any, ...args: any[]) => {
+    try {
+      return [true, fn(...args)]
+    } catch (caught) {
+      return [false, caught instanceof Error ? caught.message : caught]
+    }
+  }
   g.$multi = (...args: any[]) => args
   g.CONFIG_YAML_PARSER = true
   g.CONFIG_LLJSON_PARSER = false

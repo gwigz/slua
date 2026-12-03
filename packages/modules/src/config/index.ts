@@ -73,7 +73,11 @@ export interface ConfigOptions<T extends Record<string, ConfigValue>> {
   timeout?: number
 }
 
-/** Callback for config operations. `ok` is false if the notecard read timed out. */
+/**
+ * Callback for config operations. On failure `ok` is false and `error` is
+ * `"timeout"` (the notecard read timed out) or `"invalid notecard"` (an lljson
+ * notecard that doesn't decode to an object).
+ */
 export type ConfigCallback = (ok: boolean, error?: string) => void
 
 import { spawn } from "../internal/spawn"
@@ -183,25 +187,69 @@ function applyConfig(config: ConfigObject, parsed: Record<string, string>) {
  * compile time. When a flag is `false`, the entire guarded block (including any
  * helper functions it calls) is stripped from the Lua output by dead code elimination.
  */
-function applyFromLines(config: ConfigObject, lines: string[], type: "yml" | "lljson") {
+function applyFromLines(
+  config: ConfigObject,
+  lines: string[],
+  type: "yml" | "lljson",
+): string | undefined {
   if (CONFIG_LLJSON_PARSER) {
     if (type === "lljson") {
+      // Typed as a multi-return so the result destructures into two locals
+      const tryDecode = pcall as (
+        this: void,
+        decode: typeof lljson.sldecode,
+        text: string,
+      ) => LuaMultiReturn<[boolean, unknown]>
+
+      const [ok, decoded] = tryDecode(lljson.sldecode, lines.join("\n"))
+
+      if (!ok || typeof decoded !== "object" || decoded === null) {
+        return "invalid notecard"
+      }
+
       // lljson decodes to proper types natively (including vectors,
       // rotations, UUIDs), so we just assign known keys directly.
-      const decoded = lljson.sldecode(lines.join("\n"))
+      const values = decoded as Record<string, ConfigValue>
 
       for (const key in config) {
-        if (key in decoded) {
-          config[key] = decoded[key]
+        if (key in values) {
+          config[key] = values[key]
         }
       }
 
-      return
+      return undefined
     }
   }
 
   if (CONFIG_YAML_PARSER) {
     applyConfig(config, parseLines(lines))
+  }
+
+  return undefined
+}
+
+/** @internal Read, apply and report one notecard load. Runs inside a coroutine. */
+function reload(
+  notecard: string,
+  config: ConfigObject,
+  type: "yml" | "lljson",
+  timeout: number,
+  callback: ConfigCallback,
+) {
+  const [ok, lines] = readNotecardLines(notecard, timeout)
+
+  if (!ok) {
+    callback(false, "timeout")
+
+    return
+  }
+
+  const failure = applyFromLines(config, lines, type)
+
+  if (failure === undefined) {
+    callback(true)
+  } else {
+    callback(false, failure)
   }
 }
 
@@ -249,17 +297,7 @@ export function loadConfig<T extends Record<string, ConfigValue>>(
   const type = options.type ?? "yml"
   const timeout = options.timeout ?? 30
 
-  spawn(() => {
-    const [ok, lines] = readNotecardLines(notecard, timeout)
-
-    applyFromLines(config, lines, type)
-
-    if (ok) {
-      callback(true)
-    } else {
-      callback(false, "timeout")
-    }
-  })
+  spawn(() => reload(notecard, config, type, timeout, callback))
 }
 
 /**
@@ -317,15 +355,7 @@ export function onConfigChanged<T extends Record<string, ConfigValue>>(
         config[key] = snapshot[key]
       }
 
-      const [ok, lines] = readNotecardLines(notecard, timeout)
-
-      applyFromLines(config, lines, type)
-
-      if (ok) {
-        callback(true)
-      } else {
-        callback(false, "timeout")
-      }
+      reload(notecard, config, type, timeout, callback)
     })
   })
 }

@@ -1453,7 +1453,13 @@ export function emitAll(
 
     for (const [lslName, fn] of llFunctions) {
       const name = lslName.startsWith("ll") ? lslName.slice(2) : lslName
-      const docs = buildDocs(fn.tooltip, fn["slua-deprecated"] ?? fn.deprecated)
+      // LSL's "-1 if not found" becomes nil in SLua, read as undefined
+      const tooltip =
+        fn["index-semantics"] && (fn.return ?? "") === "integer" && fn.tooltip
+          ? `${fn.tooltip.replace(/\s*\.?\s*$/, "")}. In SLua, not found returns undefined rather than -1.`
+          : fn.tooltip
+
+      const docs = buildDocs(tooltip, fn["slua-deprecated"] ?? fn.deprecated)
 
       // Collect @indexArg / @indexReturn JSDoc tags from index-semantics flags
       const indexTags: OptionalKind<JSDocTagStructure>[] = []

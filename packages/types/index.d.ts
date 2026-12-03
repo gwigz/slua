@@ -3066,14 +3066,14 @@ declare namespace ll {
   export function List2Vector(src: list, index: number): Vector
 
   /**
-   * Returns the integer index of the first instance of list test within the list src (returns -1 if not found).
+   * Returns the integer index of the first instance of list test within the list src (returns -1 if not found). In SLua, not found returns undefined rather than -1.
    * @deprecated Use 'table.find' instead. Prefer dictionaries or single-item searches.
    * @indexReturn
    */
   export function ListFindList(src: list, test: list): number | undefined
 
   /**
-   * Returns the integer index of the specified instance of list test within the list src (returns -1 if not found).
+   * Returns the integer index of the specified instance of list test within the list src (returns -1 if not found). In SLua, not found returns undefined rather than -1.
    * @deprecated Use 'table.find' instead. Prefer dictionaries or single-item searches.
    * @indexArg instance
    * @indexReturn
@@ -3081,7 +3081,7 @@ declare namespace ll {
   export function ListFindListNext(src: list, test: list, instance: number): number | undefined
 
   /**
-   * Returns the integer index of the first instance of list test in the strided list src within the range from start to end (stepping through by stride). Returns -1 if not found.
+   * Returns the integer index of the first instance of list test in the strided list src within the range from start to end (stepping through by stride). Returns -1 if not found. In SLua, not found returns undefined rather than -1.
    * @deprecated Prefer dictionary lookups over strided list searches.
    * @indexArg startIndex
    * @indexArg endIndex
@@ -3979,7 +3979,7 @@ declare namespace ll {
   export function StringTrim(src: string, type: number): string
 
   /**
-   * Returns the codepoint index of the first occurrence of pattern inside the string source. Returns -1 if not found. No regex.
+   * Returns the codepoint index of the first occurrence of pattern inside the string source. Returns -1 if not found. No regex. In SLua, not found returns undefined rather than -1.
    * @indexReturn
    */
   export function SubStringIndex(source: string, pattern: string): number | undefined

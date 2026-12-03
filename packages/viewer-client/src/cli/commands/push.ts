@@ -431,7 +431,14 @@ export async function pushTarget(
     return {
       ok: false,
       scope,
-      payload: { ok: false, ...base, compiled: false, errors: [], message: response?.message },
+      payload: {
+        ok: false,
+        ...base,
+        compiled: false,
+        saved: false,
+        errors: [],
+        message: response?.message,
+      },
     }
   }
 

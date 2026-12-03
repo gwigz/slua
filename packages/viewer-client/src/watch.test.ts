@@ -51,7 +51,7 @@ async function project(): Promise<{ dir: string; target: WatchTarget }> {
  */
 async function start<T extends WatchTarget>(
   targets: readonly T[],
-  onChange: (changed: T[]) => Promise<void>,
+  onChange: (changed: T[]) => Promise<void | readonly string[]>,
   options: Parameters<typeof watchTargets<T>>[2],
 ): Promise<Watcher> {
   const watcher = watchTargets(targets, onChange, options)
@@ -288,6 +288,59 @@ describe("watchTargets", () => {
     await until(() => calls > 1)
 
     expect(errors).toEqual(["viewer said no"])
+    expect(calls).toBe(2)
+  })
+
+  it("pushes the same content again after a push that failed", async () => {
+    const { target } = await project()
+    const errors: string[] = []
+
+    let calls = 0
+
+    await start(
+      [target],
+      async () => {
+        if (calls++ === 0) {
+          throw new Error("viewer quit mid-save")
+        }
+      },
+      {
+        debounceMs: DEBOUNCE_MS,
+        minIntervalMs: 0,
+        onError: (error) => errors.push(error.message),
+      },
+    )
+
+    await writeFile(target.file, "-- two\n", "utf8")
+    await until(() => errors.length > 0)
+
+    await writeFile(target.file, "-- two\n", "utf8")
+    await until(() => calls > 1)
+
+    expect(calls).toBe(2)
+  })
+
+  it("pushes the same content again after a target its callback reports unsaved", async () => {
+    const { target } = await project()
+
+    let calls = 0
+
+    await start(
+      [target],
+      async (changed) => {
+        calls++
+
+        return calls === 1 ? changed.map((item) => item.name) : []
+      },
+      { debounceMs: DEBOUNCE_MS, minIntervalMs: 0 },
+    )
+
+    await writeFile(target.file, "-- two\n", "utf8")
+    await until(() => calls > 0)
+
+    await writeFile(target.file, "-- two\n", "utf8")
+    await until(() => calls > 1)
+
     expect(calls).toBe(2)
   })
 

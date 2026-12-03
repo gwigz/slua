@@ -87,7 +87,7 @@ function digestNow(file: string): string | undefined {
  */
 export function watchTargets<T extends WatchTarget>(
   targets: readonly T[],
-  onChange: (changed: T[]) => Promise<void>,
+  onChange: (changed: T[]) => Promise<void | readonly string[]>,
   options: WatchOptions<T> = {},
 ): Watcher {
   const debounceMs = options.debounceMs ?? DEBOUNCE_MS
@@ -153,8 +153,18 @@ export function watchTargets<T extends WatchTarget>(
 
   const run = async (batch: T[]) => {
     try {
-      await onChange(batch)
+      // Names the callback couldn't save. Their digests are forgotten, so the
+      // same bytes are pushed again rather than taken as already sent.
+      const unsaved = await onChange(batch)
+
+      for (const name of unsaved ?? []) {
+        digests.delete(name)
+      }
     } catch (error) {
+      for (const target of batch) {
+        digests.delete(target.name)
+      }
+
       // A failed push must not take the watcher down with it. The next save
       // is the user's next chance to fix it.
       options.onError?.(error instanceof Error ? error : new Error(String(error)))

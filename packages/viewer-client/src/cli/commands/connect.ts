@@ -384,9 +384,11 @@ export async function connectCommand(
       reporter.note(pc.yellow("not connected; the change will be pushed on reconnect"))
     }
 
+    let unsaved: string[] = []
+
     try {
       if (reached) {
-        await pushEach(changed, run)
+        unsaved = await pushEach(changed, run)
       }
     } finally {
       pushing = false
@@ -411,28 +413,58 @@ export async function connectCommand(
         }
       }
     }
+
+    // The watcher pushes these again even if their bytes don't change
+    return unsaved
   }
 
+  /** Pushes each target in turn and returns the names whose source wasn't saved. */
   const pushEach = async (changed: readonly Target[], run: PushRun) => {
+    const unsaved: string[] = []
+
     if (!client) {
-      return
+      return unsaved
     }
 
     for (const target of changed) {
-      const result = await pushTarget(client, target, reporter, changed.length > 1, {
-        // A watch event is not the moment to sit on the publish button for
-        // five minutes. The session already asked for that at startup.
-        ...withoutWait(publish),
-      })
+      let payload: Record<string, unknown>
 
-      state.append({ kind: "push", time: run.at, ...result.payload })
-      outcomes.set(target.name, result.payload)
-      run.targets.push(result.payload)
+      try {
+        const result = await pushTarget(client, target, reporter, changed.length > 1, {
+          // A watch event is not the moment to sit on the publish button for
+          // five minutes. The session already asked for that at startup.
+          ...withoutWait(publish),
+        })
+
+        payload = result.payload
+      } catch (error) {
+        // One target that throws must not strand the rest of the batch, nor
+        // leave a waiter settled without it.
+        const message = error instanceof Error ? error.message : String(error)
+
+        reporter.error(`${target.name}: ${message}`)
+        payload = {
+          ok: false,
+          target: target.name,
+          compiled: false,
+          saved: false,
+          errors: [],
+          message,
+        }
+      }
+
+      state.append({ kind: "push", time: run.at, ...payload })
+      outcomes.set(target.name, payload)
+      run.targets.push(payload)
+
+      if (payload.saved === false) {
+        unsaved.push(target.name)
+      }
 
       // A save can succeed while the compile fails, and the source is stored
       // either way, so the item now holds code that never ran. Three edits
       // later nobody is reading the error, so say what is actually running.
-      if (result.payload.compiled === false && result.payload.ok !== undefined) {
+      if (payload.compiled === false && payload.saved !== false) {
         reporter.note(
           pc.yellow(
             `${target.name}: the running script is unchanged, the item now holds source that did not compile`,
@@ -440,6 +472,8 @@ export async function connectCommand(
         )
       }
     }
+
+    return unsaved
   }
 
   const stopBuild = command.exec ? runBuild(command.exec, reporter) : undefined

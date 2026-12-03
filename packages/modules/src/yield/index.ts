@@ -310,7 +310,8 @@ export function kvDelete(key: string, timeout: number): YieldResult<boolean> {
 }
 
 /**
- * Get the KV store usage. Returns used and total byte counts.
+ * Get the KV store usage. Returns used and total byte counts, `"timeout"`,
+ * or the request's `XP_ERROR_*` code as a string.
  *
  * @define YIELD_KV
  */
@@ -321,9 +322,15 @@ export function kvSize(timeout: number): YieldResult<{ used: number; total: numb
     return $multi(false, "timeout") as YieldResult<{ used: number; total: number }>
   }
 
-  const sep = raw.indexOf(",")
-  const used = tonumber(raw.substring(0, sep))!
-  const total = tonumber(raw.substring(sep + 1))!
+  // "1,used,total" on success, "0,error" on failure
+  const [status, first, second] = raw.split(",")
+
+  if (status !== "1") {
+    return $multi(false, first ?? status) as YieldResult<{ used: number; total: number }>
+  }
+
+  const used = tonumber(first)!
+  const total = tonumber(second)!
 
   return $multi(true, { used, total }) as YieldResult<{ used: number; total: number }>
 }
@@ -339,8 +346,9 @@ function yieldListen(channel: number, avatarId: UUID, timeout: number): YieldRes
 
   const handle = ll.Listen(channel, "", avatarId, "")
 
-  const handler = LLEvents.on("listen", (ch: number, _name: string, _id: UUID, msg: string) => {
-    if (ch !== channel || resolved) {
+  // Every listen handler sees every listen event, so check the speaker too
+  const handler = LLEvents.on("listen", (ch: number, _name: string, id: UUID, msg: string) => {
+    if (ch !== channel || id !== avatarId || resolved) {
       return
     }
 

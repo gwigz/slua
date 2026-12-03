@@ -455,11 +455,19 @@ describe("kvSize", () => {
   it("parses used and total from response", () => {
     spyOn(g.coroutine, "running").mockReturnValue({ __mock: true })
 
-    setCoroutineYieldValue([true, "1024,65536"])
+    setCoroutineYieldValue([true, "1,1024,65536"])
 
     const result = kvSize(10) as any
 
     expect(result).toEqual([true, { used: 1024, total: 65536 }])
+  })
+
+  it("reports a failed request with its error code", () => {
+    spyOn(g.coroutine, "running").mockReturnValue({ __mock: true })
+
+    setCoroutineYieldValue([true, "0,5"])
+
+    expect(kvSize(10) as any).toEqual([false, "5"])
   })
 })
 
@@ -505,6 +513,21 @@ describe("dialog", () => {
 
     expect(removedHandle).toBe(42)
     expect(resumeSpy).toHaveBeenCalledWith(co, true, "Yes")
+  })
+
+  it("ignores another avatar on the same channel", () => {
+    spyOn(g.coroutine, "running").mockReturnValue({ __mock: true })
+
+    const resumeSpy = spyOn(g.coroutine, "resume")
+
+    g.ll.Listen = () => 42
+
+    setCoroutineYieldValue([true, "Yes"])
+    dialog(-99001, "avatar-id" as unknown as UUID, "Choose:", ["Yes", "No"], 30)
+
+    emit("listen", -99001, "Other", "other-avatar", "No")
+
+    expect(resumeSpy).not.toHaveBeenCalled()
   })
 
   it("ignores listen events on wrong channel", () => {

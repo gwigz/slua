@@ -1,7 +1,7 @@
 import { describe, it, expect } from "bun:test"
 import { existsSync, readdirSync } from "node:fs"
 import { join, resolve } from "node:path"
-import { MODULES, MODULE_NAMES, readModuleFiles } from "./vendor"
+import { MODULES, MODULE_NAMES, isModuleName, readModuleFiles } from "./vendor"
 
 const SRC_DIR = resolve(import.meta.dir, "../src")
 
@@ -56,5 +56,13 @@ describe("vendor manifest", () => {
         }
       }
     }
+  })
+})
+
+describe("isModuleName", () => {
+  it("rejects names inherited from Object", () => {
+    expect(isModuleName("toString")).toBe(false)
+    expect(isModuleName("constructor")).toBe(false)
+    expect(isModuleName("yield")).toBe(true)
   })
 })

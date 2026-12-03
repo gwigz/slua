@@ -68,7 +68,8 @@ export const MODULES: Record<ModuleName, ModuleEntry> = {
 export const MODULE_NAMES = Object.keys(MODULES) as ModuleName[]
 
 export function isModuleName(name: string): name is ModuleName {
-  return name in MODULES
+  // `in` would also accept inherited names such as toString
+  return Object.hasOwn(MODULES, name)
 }
 
 const SRC_DIR = fileURLToPath(new URL("../src/", import.meta.url))

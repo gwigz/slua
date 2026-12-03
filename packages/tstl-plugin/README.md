@@ -99,6 +99,8 @@ String methods are translated to LSL `ll.*` functions or Luau `string.*` stdlib 
 
 > [!NOTE]
 > `str.indexOf(x, fromIndex)` adjusts the `fromIndex` to 1-based (constant-folded for literals). `str.startsWith(x, position)` with a second argument falls through to TSTL's default handling. Similarly, `str.split()` with no separator is not transformed.
+>
+> `str.substring` clamps negative literal bounds to 0 and swaps literal bounds given in reverse, as JS does. Computed bounds go to `string.sub` as they are, so a negative one counts from the end and reversed ones give `""`. `str.replace` and `str.replaceAll` map to `ll.ReplaceSubString` only when the search and the replacement are both strings; a RegExp or a function replacement falls through to TSTL. `JSON.stringify` and `JSON.parse` take only the value, and a replacer, reviver or indent reports error 90021.
 
 ### Array methods
 

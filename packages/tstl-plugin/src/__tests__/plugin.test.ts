@@ -738,6 +738,32 @@ describe("JSON transforms", () => {
   })
 })
 
+describe("JSON transform arguments", () => {
+  function jsonErrors(code: string) {
+    return emitDiagnostics({ "main.ts": code }, {}).filter(
+      (diagnostic) => diagnostic.code === 90021,
+    )
+  }
+
+  it("reports a reviver or an indent that lljson can't take", () => {
+    const lua = transpileSimple(
+      "declare const s: string;\nconst a = JSON.parse(s, (key, value) => value)\nconst b = JSON.stringify({ a: 1 }, null, 2)",
+    )
+
+    expect(lua).toContain("lljson.decode(s)")
+    expect(lua).toContain("lljson.encode({a = 1})")
+    expect(
+      jsonErrors(
+        "declare const s: string;\nconst a = JSON.parse(s, (key, value) => value)\nconst b = JSON.stringify({ a: 1 }, null, 2)",
+      ),
+    ).toHaveLength(2)
+  })
+
+  it("accepts undefined extra arguments", () => {
+    expect(jsonErrors("const b = JSON.stringify({ a: 1 }, undefined)")).toEqual([])
+  })
+})
+
 describe("base64 transforms", () => {
   it("translates btoa to llbase64.encode", () => {
     const lua = transpileSimple("declare const s: string;\nconst b = btoa(s)")
@@ -984,6 +1010,34 @@ describe("string Luau stdlib transforms", () => {
     )
 
     expect(lua).toContain("string.sub(s, i + 1)")
+  })
+
+  it("leaves replace with a function replacement to the lualib", () => {
+    const lua = transpileSimple(
+      'declare const s: string;\nconst r = s.replace("x", (match) => match + match)',
+    )
+
+    expect(lua).not.toContain("ll.ReplaceSubString")
+  })
+
+  it("leaves replace with a RegExp search to TSTL", () => {
+    const lua = transpileSimple(
+      'declare const s: string;\ndeclare const re: RegExp;\nconst r = s.replace(re, "y")',
+    )
+
+    expect(lua).not.toContain("ll.ReplaceSubString")
+  })
+
+  it("clamps a negative literal substring start to the beginning", () => {
+    const lua = transpileSimple("declare const s: string;\nconst x = s.substring(-3)")
+
+    expect(lua).toContain("string.sub(s, 1)")
+  })
+
+  it("swaps literal substring bounds given in reverse", () => {
+    const lua = transpileSimple("declare const s: string;\nconst x = s.substring(3, 1)")
+
+    expect(lua).toContain("string.sub(s, 2, 3)")
   })
 
   it("translates replace to ll.ReplaceSubString with count 1", () => {

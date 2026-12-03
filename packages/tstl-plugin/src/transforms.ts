@@ -50,20 +50,12 @@ export const CALL_TRANSFORMS: CallTransform[] = [
   // JSON.stringify(val) -> lljson.encode(val)
   {
     match: (node) => isNamespaceCall(node, "JSON", "stringify"),
-    emit: (node, context) => {
-      const args = node.arguments.map((a) => context.transformExpression(a))
-
-      return createNamespacedCall("lljson", "encode", args, node)
-    },
+    emit: (node, context) => emitJsonCall(node, context, "encode"),
   },
   // JSON.parse(str) -> lljson.decode(str)
   {
     match: (node) => isNamespaceCall(node, "JSON", "parse"),
-    emit: (node, context) => {
-      const args = node.arguments.map((a) => context.transformExpression(a))
-
-      return createNamespacedCall("lljson", "decode", args, node)
-    },
+    emit: (node, context) => emitJsonCall(node, context, "decode"),
   },
   // btoa(str) -> llbase64.encode(str)
   {
@@ -369,21 +361,38 @@ export const CALL_TRANSFORMS: CallTransform[] = [
         (node.expression as ts.PropertyAccessExpression).expression,
       )
 
-      const startArg = node.arguments[0]
+      // JS clamps negative bounds to 0 and swaps reversed ones; literals get that here,
+      // computed bounds are passed through as they are
+      let [startArg, endArg] = node.arguments
+      const startValue = literalNumber(startArg)
+      const endValue = endArg && literalNumber(endArg)
 
-      const start = ts.isNumericLiteral(startArg)
-        ? tstl.createNumericLiteral(Number(startArg.text) + 1)
-        : tstl.createBinaryExpression(
-            context.transformExpression(startArg),
-            tstl.createNumericLiteral(1),
-            tstl.SyntaxKind.AdditionOperator,
-            node,
-          )
+      if (startValue !== undefined && endValue !== undefined && startValue > endValue) {
+        ;[startArg, endArg] = [endArg, startArg]
+      }
+
+      const startLiteral = literalNumber(startArg)
+
+      const start =
+        startLiteral !== undefined
+          ? tstl.createNumericLiteral(Math.max(startLiteral, 0) + 1)
+          : tstl.createBinaryExpression(
+              context.transformExpression(startArg),
+              tstl.createNumericLiteral(1),
+              tstl.SyntaxKind.AdditionOperator,
+              node,
+            )
 
       const args: tstl.Expression[] = [str, start]
 
-      if (node.arguments.length === 2) {
-        args.push(context.transformExpression(node.arguments[1]))
+      if (endArg) {
+        const endLiteral = literalNumber(endArg)
+
+        args.push(
+          endLiteral !== undefined
+            ? tstl.createNumericLiteral(Math.max(endLiteral, 0))
+            : context.transformExpression(endArg),
+        )
       }
 
       return createNamespacedCall("string", "sub", args, node)
@@ -397,7 +406,11 @@ export const CALL_TRANSFORMS: CallTransform[] = [
       ["replaceAll", 0],
     ] as const
   ).map(([method, count]): CallTransform => ({
-    match: (node, checker) => isMethodCall(node, checker, isStringType, method, 2),
+    // A RegExp search or a function replacement is left to TSTL's lualib
+    match: (node, checker) =>
+      isMethodCall(node, checker, isStringType, method, 2) &&
+      isStringType(node.arguments[0], checker) &&
+      isStringType(node.arguments[1], checker),
     emit: (node, context) => {
       const str = context.transformExpression(
         (node.expression as ts.PropertyAccessExpression).expression,
@@ -460,3 +473,56 @@ export const CALL_TRANSFORMS: CallTransform[] = [
     },
   },
 ]
+
+function literalNumber(expression: ts.Expression): number | undefined {
+  if (ts.isNumericLiteral(expression)) {
+    return Number(expression.text)
+  }
+
+  if (
+    ts.isPrefixUnaryExpression(expression) &&
+    expression.operator === ts.SyntaxKind.MinusToken &&
+    ts.isNumericLiteral(expression.operand)
+  ) {
+    return -Number(expression.operand.text)
+  }
+
+  return undefined
+}
+
+/**
+ * lljson takes one argument, so a reviver, replacer or indent is reported and dropped
+ * rather than passed where lljson expects an options table.
+ */
+function emitJsonCall(
+  node: ts.CallExpression,
+  context: tstl.TransformationContext,
+  fn: "encode" | "decode",
+) {
+  const [value, ...rest] = node.arguments
+
+  for (const extra of rest) {
+    if (!isNullish(extra)) {
+      context.diagnostics.push({
+        file: extra.getSourceFile(),
+        start: extra.getStart(),
+        length: extra.getWidth(),
+        messageText: `lljson.${fn} has no reviver, replacer or indent, so this argument is dropped.`,
+        category: ts.DiagnosticCategory.Error,
+        code: 90021,
+        source: "@gwigz/slua-tstl-plugin",
+      })
+    }
+  }
+
+  const args = value ? [context.transformExpression(value)] : []
+
+  return createNamespacedCall("lljson", fn, args, node)
+}
+
+function isNullish(expression: ts.Expression) {
+  return (
+    expression.kind === ts.SyntaxKind.NullKeyword ||
+    (ts.isIdentifier(expression) && expression.text === "undefined")
+  )
+}

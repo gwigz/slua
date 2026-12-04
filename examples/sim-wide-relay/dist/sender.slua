@@ -28,6 +28,18 @@ local config = {
 }
 
 ---
+-- @internal Resume `co` and raise any error it ended with. A bare
+-- `coroutine.resume` returns the error as a value, so a failure inside
+-- a spawned body would otherwise vanish.
+local function resume(co, ...)
+	local ok, message = coroutine.resume(co, ...)
+
+	if not ok then
+		error(message, 0)
+	end
+end
+
+---
 -- @internal Run `fn` in a new coroutine. The coroutine starts immediately.
 --
 -- Shared by `config` and `yield` modules so the create + resume
@@ -35,7 +47,7 @@ local config = {
 local function spawn(fn)
 	local co = coroutine.create(fn)
 
-	coroutine.resume(co)
+	resume(co)
 
 	return co
 end
@@ -61,7 +73,7 @@ local function yieldDataserver(requestId, timeout)
 		resolved = true
 		LLEvents:off("dataserver", handler)
 		LLTimers:off(timer)
-		coroutine.resume(co, true, data)
+		resume(co, true, data)
 	end)
 	timer = LLTimers:once(timeout, function()
 		if resolved then
@@ -70,7 +82,7 @@ local function yieldDataserver(requestId, timeout)
 
 		resolved = true
 		LLEvents:off("dataserver", handler)
-		coroutine.resume(co, false, "timeout")
+		resume(co, false, "timeout")
 	end)
 
 	return coroutine.yield()
@@ -204,6 +216,28 @@ end
 -- @internal Dispatch to the correct parser based on `type` and compile-time flags.
 local function applyFromLines(config, lines, ____type)
 	applyConfig(config, parseLines(lines))
+
+	return nil
+end
+
+---
+-- @internal Read, apply and report one notecard load. Runs inside a coroutine.
+local function reload(notecard, config, ____type, timeout, callback)
+	local ok, lines = table.unpack(readNotecardLines(notecard, timeout), 1, 2)
+
+	if not ok then
+		callback(false, "timeout")
+
+		return
+	end
+
+	local failure = applyFromLines(config, lines, ____type)
+
+	if failure == nil then
+		callback(true)
+	else
+		callback(false, failure)
+	end
 end
 
 --- Read a settings notecard and apply values to `config` in-place.
@@ -242,14 +276,7 @@ local function loadConfig(notecard, options, callback)
 	local timeout = options.timeout or 30
 
 	spawn(function()
-		local ok, lines = table.unpack(readNotecardLines(notecard, timeout), 1, 2)
-		applyFromLines(config, lines, ____type)
-
-		if ok then
-			callback(true)
-		else
-			callback(false, "timeout")
-		end
+		return reload(notecard, config, ____type, timeout, callback)
 	end)
 end
 
@@ -257,7 +284,8 @@ end
 --
 -- Each time the notecard's inventory key changes, `config` is
 -- reset to a snapshot taken at registration time, then re-parsed
--- from the updated notecard, the same object is mutated in-place.
+-- from the updated notecard, the same object is mutated in-place. A notecard
+-- that isn't full perm has no readable key, so it reloads on every inventory change.
 --
 -- @typeParam T - Config shape, inferred from `options.config`.
 -- @param notecard - Name of the notecard in the object's inventory.
@@ -287,7 +315,7 @@ local function onConfigChanged(notecard, options, callback)
 
 		local currentKey = ll.GetInventoryKey(notecard)
 
-		if currentKey == lastKey then
+		if currentKey == lastKey and currentKey ~= NULL_KEY then
 			return
 		end
 
@@ -297,14 +325,7 @@ local function onConfigChanged(notecard, options, callback)
 				config[key] = snapshot[key]
 			end
 
-			local ok, lines = table.unpack(readNotecardLines(notecard, timeout), 1, 2)
-			applyFromLines(config, lines, ____type)
-
-			if ok then
-				callback(true)
-			else
-				callback(false, "timeout")
-			end
+			reload(notecard, config, ____type, timeout, callback)
 		end)
 	end)
 end
@@ -342,6 +363,20 @@ local function verify(text, nonce, window)
 end
 
 -- Lua Library inline imports
+local function __TS__ArrayFilter(self, callbackfn, thisArg)
+	local result = {}
+	local len = 0
+
+	for i = 1, #self do
+		if callbackfn(thisArg, self[i], i - 1, self) then
+			len += 1
+			result[len] = self[i]
+		end
+	end
+
+	return result
+end
+
 local function __TS__ArrayMap(self, callbackfn, thisArg)
 	local result = {}
 
@@ -512,21 +547,13 @@ local function handleCommand(avatarId, text)
 			return
 		end
 
-		local _r0 = setBlockList
+		setBlockList(
+			avatarKey,
 
-		local function _r1(_, i)
-			return i ~= index
-		end
-
-		local _r2 = {}
-
-		for _, _r3 in ipairs(blocks) do
-			if _r1(_r3) then
-				_r2[#_r2 + 1] = _r3
-			end
-		end
-
-		_r0(avatarKey, _r2)
+			__TS__ArrayFilter(blocks, function(____, _, i)
+				return i ~= index
+			end)
+		)
 
 		sendCommandResponse(avatarId, "Unblocked " .. profileLink(unblockTarget))
 

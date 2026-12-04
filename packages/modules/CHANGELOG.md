@@ -1,5 +1,25 @@
 # @gwigz/slua-modules
 
+## 0.7.1
+
+### Patch Changes
+
+- [`2c86deb`](https://github.com/gwigz/slua/commit/2c86debf01d51a4b335bc50a43b4020223c6d166) Thanks [@gwigz](https://github.com/gwigz)! - onConfigChanged reloads a notecard that is not full perm on every inventory change, since its key always reads as NULL_KEY
+
+- [`16ef4d4`](https://github.com/gwigz/slua/commit/16ef4d4f2cae2e7cf608ceb7e20cbc1750e28153) Thanks [@gwigz](https://github.com/gwigz)! - config values may be vectors, rotations and keys, which the lljson format decodes natively
+
+- [`8c6d847`](https://github.com/gwigz/slua/commit/8c6d847178a664a6f9d8badf7daff485049c407a) Thanks [@gwigz](https://github.com/gwigz)! - fetch reports a throttled request at once instead of waiting out its timeout
+
+- [`0a8884a`](https://github.com/gwigz/slua/commit/0a8884a3208137487b4f46a675b3355f0cf89cfd) Thanks [@gwigz](https://github.com/gwigz)! - config and yield raise errors from their coroutines instead of dropping them, and config reports a timeout or an lljson notecard that doesn't decode to an object through its callback
+
+- [`56bc1e5`](https://github.com/gwigz/slua/commit/56bc1e5d5cee3bd0de201d50a202155860486df4) Thanks [@gwigz](https://github.com/gwigz)! - throttle keeps working after the wrapped function throws
+
+- [`a410e55`](https://github.com/gwigz/slua/commit/a410e55f349afeb3d8857c0d1b2e14caa2f523d8) Thanks [@gwigz](https://github.com/gwigz)! - `slua-modules add` rejects names inherited from Object, such as `toString`, instead of crashing
+
+- [`c7886ba`](https://github.com/gwigz/slua/commit/c7886bac484fb8dbd8efe2bd5c0c2b9d4923e8c3) Thanks [@gwigz](https://github.com/gwigz)! - kvSize reads the `1,used,total` reply and reports a failed request, and dialog and textBox ignore other avatars speaking on the same channel
+- Updated dependencies [[`edf5d26`](https://github.com/gwigz/slua/commit/edf5d26222e84fbd1ff3ca82b7962f0ae3e91f1a), [`7f6997f`](https://github.com/gwigz/slua/commit/7f6997f655c0a4239878ad894b9998b67189d808), [`f12381d`](https://github.com/gwigz/slua/commit/f12381d90d9f1f5b1a6a0be7dc93547cfa55b74f), [`c33fe4b`](https://github.com/gwigz/slua/commit/c33fe4ba1a6a4719a3dabd32f4e278e3b9cfb4be), [`f12107f`](https://github.com/gwigz/slua/commit/f12107fee737eb87884bb81b99d503ea748e96ec), [`84e7eec`](https://github.com/gwigz/slua/commit/84e7eec5bd56e3c4f7412f9ca3b41560ee36a01c), [`9d25975`](https://github.com/gwigz/slua/commit/9d25975de8f1dec0cb597fd8fdbe1b1bdb0179d9), [`504044d`](https://github.com/gwigz/slua/commit/504044dfbc3e4f4f051c5016c63d99afd21b3407), [`9bb2568`](https://github.com/gwigz/slua/commit/9bb2568654d54a7cfe7e2bcb1357964f6c088147)]:
+  - @gwigz/slua-types@1.7.0
+
 ## 0.7.0
 
 ### Minor Changes

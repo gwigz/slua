@@ -1,5 +1,15 @@
 # @gwigz/slua-viewer-client
 
+## 0.2.2
+
+### Patch Changes
+
+- [`008fcd1`](https://github.com/gwigz/slua/commit/008fcd1599d62af6f5997c3f904068b44f8aaf2d) Thanks [@gwigz](https://github.com/gwigz)! - a second connect on a project with a session running stops its build and watcher before exiting, instead of hanging
+
+- [`c6325f4`](https://github.com/gwigz/slua/commit/c6325f4a5b270c712038e878461d2fcbc04de466) Thanks [@gwigz](https://github.com/gwigz)! - connect keeps pushing the rest of a batch when one target throws, pushes a target again when its save failed even if the file didn't change, and only says the item holds uncompiled source when the save went through
+
+- [`4c1ceff`](https://github.com/gwigz/slua/commit/4c1ceff354fca2b3821b81763007065b0b4a24f5) Thanks [@gwigz](https://github.com/gwigz)! - `pull` writes base64 content as raw bytes instead of decoding it as UTF-8, and its JSON result says which encoding `content` uses
+
 ## 0.2.1
 
 ### Patch Changes

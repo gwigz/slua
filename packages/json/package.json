@@ -1,6 +1,6 @@
 {
   "name": "@gwigz/slua-json",
-  "version": "0.0.2",
+  "version": "0.0.3",
   "description": "TypeScript implementation of SLua's lljson.slencode/sldecode tagged JSON format",
   "license": "MIT",
   "repository": {

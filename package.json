@@ -26,7 +26,7 @@
   "dependencies": {
     "@gwigz/tstl-bundle-flatten": "^1.4.1",
     "@typescript-to-lua/language-extensions": "^1.19.0",
-    "typescript-to-lua": "^1.37.4"
+    "typescript-to-lua": "^1.37.5"
   },
   "devDependencies": {
     "@changesets/changelog-github": "^1.0.1",
@@ -36,7 +36,7 @@
     "husky": "^9.1.7",
     "oxfmt": "^0.79.0",
     "oxlint": "^1.96.0",
-    "rollup": "^4.69.1",
+    "rollup": "^4.70.0",
     "typescript": "6.0.3"
   }
 }

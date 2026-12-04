@@ -1,5 +1,41 @@
 # @gwigz/slua-tstl-plugin
 
+## 1.12.0
+
+### Minor Changes
+
+- [`84e7eec`](https://github.com/gwigz/slua/commit/84e7eec5bd56e3c4f7412f9ca3b41560ee36a01c) Thanks [@gwigz](https://github.com/gwigz)! - type pcall, xpcall and string.match as LuaMultiReturn so destructuring them works, and report error 90030 when a multi-return call is used whole as a condition or an equality operand. breaking: `pcall(f) === true` and `if (pcall(f))` no longer compile, use `pcall(f)[0]`
+
+### Patch Changes
+
+- [`57dba84`](https://github.com/gwigz/slua/commit/57dba84c37bb24ab89f939b4105e4acb304b94c2) Thanks [@gwigz](https://github.com/gwigz)! - `() => fn()` collapses to `fn` only when `fn` is a function declaration, an import or a const declared before the arrow, and `() => { fn() }` only when `fn` returns nothing
+
+- [`9d66a54`](https://github.com/gwigz/slua/commit/9d66a548aa683b847279af5fd4a0244657e02c18) Thanks [@gwigz](https://github.com/gwigz)! - a builder callback with statements besides its `return`, and a `$` builder the plugin can't flatten, report error 90020 instead of dropping code or failing on TSTL's invalid ambient identifier
+
+- [`c8c744b`](https://github.com/gwigz/slua/commit/c8c744b53b65998c9e15f960e2bb4a26242451f7) Thanks [@gwigz](https://github.com/gwigz)! - a compound bitwise assignment such as `arr[next()] |= 4` evaluates its table and key once
+
+- [`6ce3eb8`](https://github.com/gwigz/slua/commit/6ce3eb8057063148044eb17512e9715330c629b2) Thanks [@gwigz](https://github.com/gwigz)! - define folding keeps a folded branch's locals in their own scope, leaves parameters and locals that share a define's name alone, replaces shorthand `{ DEBUG }`, and folds `&&`, `||` and `?:` with JS truthiness
+
+- [`7f0f1d5`](https://github.com/gwigz/slua/commit/7f0f1d531a6fcfa4f6ff173040ea2ffb8ec24027) Thanks [@gwigz](https://github.com/gwigz)! - the filter optimization only inlines callbacks that take the value alone, so a callback reading the index or the array keeps TSTL's filter
+
+- [`1a54880`](https://github.com/gwigz/slua/commit/1a548805df42ba7228a752b36b2ea3f1340816de) Thanks [@gwigz](https://github.com/gwigz)! - foldBitwise no longer writes a `--[[ a | b ]]` comment into the printed text, which could land inside a string or a decimal, and leaves shifts by 32 or more to bit32
+
+- [`889277b`](https://github.com/gwigz/slua/commit/889277b6ba94f8c1d9e859c96fe39aa5ccb9643f) Thanks [@gwigz](https://github.com/gwigz)! - negative literal and constant `@indexArg` values pass through unchanged, and a DetectedEvent index is made 0-based when destructured, read through `?.` or read as `event["index"]`
+
+- [`99325e4`](https://github.com/gwigz/slua/commit/99325e4af750481708e791a5648b1d1497000672) Thanks [@gwigz](https://github.com/gwigz)! - the indexOf optimization keeps a bare `string.find` only in conditions and compares it with nil where the presence check is used as a value
+
+- [`b854c4a`](https://github.com/gwigz/slua/commit/b854c4af7096393663e77992b527296fa6deccdd) Thanks [@gwigz](https://github.com/gwigz)! - `continue` in a `for` or `do` loop no longer skips the increment or the condition, and `continue` inside a `switch` continues the loop instead of only leaving the switch
+
+- [`0eb8407`](https://github.com/gwigz/slua/commit/0eb840764bdf8aa49a8e29ec0296c8fdff2ebb3f) Thanks [@gwigz](https://github.com/gwigz)! - minifyNames no longer gives an inner local a name an enclosing block still uses, and names a local function before renaming its body so recursion keeps working
+
+- [`2caa5b7`](https://github.com/gwigz/slua/commit/2caa5b74347436504d1433ae3943fe7d06fec606) Thanks [@gwigz](https://github.com/gwigz)! - shaking keeps the declarations a module's top-level statements use, so `add("boot")` no longer outlives `add`
+
+- [`504044d`](https://github.com/gwigz/slua/commit/504044dfbc3e4f4f051c5016c63d99afd21b3407) Thanks [@gwigz](https://github.com/gwigz)! - lljson options take no required replacer, Luau `{}` maps to any table, a callback whose return is optional stays required, the event name aliases list their events again, and `lljson.null_` emits as `lljson.null`. breaking: getfenv, setfenv, loadstring, collectgarbage, graphheap and graphuserheap are no longer declared, since SLua removed them or runs them only locally
+
+- [`5a726c5`](https://github.com/gwigz/slua/commit/5a726c5bdfd80b6f2afdcdb28fc9012d974aa6ba) Thanks [@gwigz](https://github.com/gwigz)! - `replace` and `replaceAll` map to `ll.ReplaceSubString` only with a string search and replacement, `substring` follows JS for negative and reversed literal bounds, and a JSON reviver, replacer or indent reports error 90021 instead of reaching lljson
+- Updated dependencies [[`edf5d26`](https://github.com/gwigz/slua/commit/edf5d26222e84fbd1ff3ca82b7962f0ae3e91f1a), [`7f6997f`](https://github.com/gwigz/slua/commit/7f6997f655c0a4239878ad894b9998b67189d808), [`f12381d`](https://github.com/gwigz/slua/commit/f12381d90d9f1f5b1a6a0be7dc93547cfa55b74f), [`c33fe4b`](https://github.com/gwigz/slua/commit/c33fe4ba1a6a4719a3dabd32f4e278e3b9cfb4be), [`f12107f`](https://github.com/gwigz/slua/commit/f12107fee737eb87884bb81b99d503ea748e96ec), [`84e7eec`](https://github.com/gwigz/slua/commit/84e7eec5bd56e3c4f7412f9ca3b41560ee36a01c), [`9d25975`](https://github.com/gwigz/slua/commit/9d25975de8f1dec0cb597fd8fdbe1b1bdb0179d9), [`504044d`](https://github.com/gwigz/slua/commit/504044dfbc3e4f4f051c5016c63d99afd21b3407), [`9bb2568`](https://github.com/gwigz/slua/commit/9bb2568654d54a7cfe7e2bcb1357964f6c088147)]:
+  - @gwigz/slua-types@1.7.0
+
 ## 1.11.0
 
 ### Minor Changes

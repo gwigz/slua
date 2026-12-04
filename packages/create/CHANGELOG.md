@@ -1,5 +1,13 @@
 # @gwigz/slua-create
 
+## 0.6.2
+
+### Patch Changes
+
+- [`aa93e81`](https://github.com/gwigz/slua/commit/aa93e8192cb614c8d9733b90cad76d11e7d78fb0) Thanks [@gwigz](https://github.com/gwigz)! - new projects install viewer-client ^0.2.1, which has `connect`, the multi template's build writes source maps, and slua-create refuses a directory that already has files unless given `--force`
+- Updated dependencies [[`2c86deb`](https://github.com/gwigz/slua/commit/2c86debf01d51a4b335bc50a43b4020223c6d166), [`16ef4d4`](https://github.com/gwigz/slua/commit/16ef4d4f2cae2e7cf608ceb7e20cbc1750e28153), [`8c6d847`](https://github.com/gwigz/slua/commit/8c6d847178a664a6f9d8badf7daff485049c407a), [`0a8884a`](https://github.com/gwigz/slua/commit/0a8884a3208137487b4f46a675b3355f0cf89cfd), [`56bc1e5`](https://github.com/gwigz/slua/commit/56bc1e5d5cee3bd0de201d50a202155860486df4), [`a410e55`](https://github.com/gwigz/slua/commit/a410e55f349afeb3d8857c0d1b2e14caa2f523d8), [`c7886ba`](https://github.com/gwigz/slua/commit/c7886bac484fb8dbd8efe2bd5c0c2b9d4923e8c3)]:
+  - @gwigz/slua-modules@0.7.1
+
 ## 0.6.1
 
 ### Patch Changes

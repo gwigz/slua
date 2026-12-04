@@ -6901,6 +6901,9 @@ declare const SKY_ABSORPTION_CONFIG: 16
 /** The ambient color of the environment. */
 declare const SKY_AMBIENT: 0
 
+/** Environmental setting controlling the saturation of ambient sky lighting. */
+declare const SKY_AMBIENT_SKY_SATURATION: 25
+
 /** Environmental setting containing the colors used to calculate blue density and blue horizon in the sky. */
 declare const SKY_BLUE: 22
 
@@ -6909,6 +6912,9 @@ declare const SKY_CLOUDS: 2
 
 /** Environmental setting containing the inventory name or UUID of the texture used for the clouds. */
 declare const SKY_CLOUD_TEXTURE: 19
+
+/** Environmental setting containing the inventory name or UUID of the color grading LUT texture applied when SKY_HDR_TONEMAPPER is SKY_TONEMAPPER_LUT. */
+declare const SKY_COLORGRADE_LUT: 33
 
 /** Environmental setting representing counts for each density profile type. */
 declare const SKY_DENSITY_PROFILE_COUNTS: 3
@@ -6924,6 +6930,21 @@ declare const SKY_GLOW: 6
 
 /** Environmental setting containing the values used to calculate the light scattering impact of blue density and blue horizon on the scene. */
 declare const SKY_HAZE: 23
+
+/** Environmental setting for the maximum HDR exposure, in EV. */
+declare const SKY_HDR_MAX: 28
+
+/** Environmental setting for the minimum HDR exposure, in EV. */
+declare const SKY_HDR_MIN: 29
+
+/** Environmental setting for the HDR exposure offset, in EV. */
+declare const SKY_HDR_OFFSET: 27
+
+/** Environmental setting selecting the tonemapper, one of SKY_TONEMAPPER_PBR_NEUTRAL, SKY_TONEMAPPER_ACES, or SKY_TONEMAPPER_LUT. */
+declare const SKY_HDR_TONEMAPPER: 30
+
+/** Environmental setting for the mix between linear tonemapping (0) and the selected tonemapper (1). */
+declare const SKY_HDR_TONEMAPPER_AMOUNT: 31
 
 /** Miscellaneous lighting values light_direction: A unit vector indicating the direction of the dominant light source. fade_color: A color vector representing the current color of the light emitted from the dominant light source (in sRGB space). total_ambient: A color vector representing the current ambient color in use in the scene (in sRGB space). */
 declare const SKY_LIGHT: 8
@@ -6955,14 +6976,29 @@ declare const SKY_STAR_BRIGHTNESS: 13
 /** Detailed sun information rot: The current rotation applied to the sun. scale: The current scale applied to the sun's texture sun_color: is_default_texture: 1 if the sun texture is set to the default. 0 otherwise direction: A unit vector pointing at the sun. ambient_color: The ambient color of the sun. diffuse_color: The diffuse color applied to the sun. */
 declare const SKY_SUN: 14
 
+/** Environmental setting for the brightness of the sun in lux. */
+declare const SKY_SUN_BRIGHTNESS: 26
+
 /** Environmental setting containing the inventory name or UUID of the texture used for the sun. */
 declare const SKY_SUN_TEXTURE: 21
 
 /** Checks if the textures are currently set to use the default. For default values, the returned integer is 1. If the texture uses something other than the default, the returned value is 0. */
 declare const SKY_TEXTURE_DEFAULTS: 1
 
+/** Tonemapper setting for SKY_HDR_TONEMAPPER selecting the ACES tonemapper. */
+declare const SKY_TONEMAPPER_ACES: 1
+
+/** Tonemapper setting for SKY_HDR_TONEMAPPER applying the color grading LUT texture set by SKY_COLORGRADE_LUT. */
+declare const SKY_TONEMAPPER_LUT: 2
+
+/** Tonemapper setting for SKY_HDR_TONEMAPPER selecting the Khronos PBR Neutral tonemapper. */
+declare const SKY_TONEMAPPER_PBR_NEUTRAL: 0
+
 /** Altitudes for sky transitions in the region. */
 declare const SKY_TRACKS: 15
+
+/** Environmental setting containing the sky settings version. Read-only; cannot be changed by scripts. */
+declare const SKY_VERSION: 32
 
 /** Used with texture animation functions to cause the animation to slide smoothly in the X direction (or transition smoothly in SCALE/ROTATE modes) instead of making instant frame changes. */
 declare const SMOOTH: 16

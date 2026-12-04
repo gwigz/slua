@@ -2,7 +2,8 @@ import { describe, it, expect } from "bun:test"
 import { readFileSync } from "node:fs"
 import { resolve } from "node:path"
 import * as ts from "typescript"
-import { transpileFull as transpile, initFull, createFullProgram } from "./helpers"
+import { transpileFull as transpile, initFull, createFullProgram, emitDiagnostics } from "./helpers"
+import { checkMultiReturnUse, MULTI_RETURN_DIAGNOSTIC_CODE } from "../multi-return"
 
 const TYPES_PATH = resolve(import.meta.dir, "../../../../packages/types/index.d.ts")
 
@@ -100,6 +101,56 @@ describe("stdlib multi-return typings", () => {
     expect(transpile(code)).toContain('local a, b = string.unpack("BB", "ab")')
   })
 
+  it("destructures pcall and xpcall into locals", () => {
+    const code = `
+      declare function risky(this: void, value: number): number
+      declare function onError(this: void, error: string): string
+      const [ok, result] = pcall(risky, 1)
+      const [handled, value] = xpcall(risky, onError, 2)
+      print(ok, result, handled, value)
+    `
+
+    expect(typeErrors(code)).toEqual([])
+
+    const lua = transpile(code)
+
+    expect(lua).toContain("local ok, result = pcall(risky, 1)")
+    expect(lua).toContain("local handled, value = xpcall(risky, onError, 2)")
+    expect(lua).not.toContain("unpack")
+  })
+
+  it("reads the first pcall value without a table", () => {
+    const code = `
+      declare function risky(this: void): void
+      const ok: boolean = pcall(risky)[0]
+      if (pcall(risky)[0] === true) {
+        print(ok)
+      }
+    `
+
+    expect(typeErrors(code)).toEqual([])
+
+    const lua = transpile(code)
+
+    expect(lua).toContain("local ok = (pcall(risky))")
+    expect(lua).toContain("if (pcall(risky)) == true then")
+  })
+
+  it("destructures string.match captures into locals", () => {
+    const code = `
+      const [key, value] = string.match("a=1", "(%w+)=(%w+)")
+      const whole = string.match("a=1", "%w+")[0]
+      print(key, value, whole)
+    `
+
+    expect(typeErrors(code)).toEqual([])
+
+    const lua = transpile(code)
+
+    expect(lua).toContain('local key, value = string.match("a=1", "(%w+)=(%w+)")')
+    expect(lua).toContain('local whole = (string.match("a=1", "%w+"))')
+  })
+
   it("accepts void callbacks for coroutine.create and coroutine.wrap", () => {
     expect(
       typeErrors(`
@@ -189,5 +240,99 @@ describe("typed lists", () => {
 
   it("still check a literal list", () => {
     expect(typeErrors("ll.SetLinkPrimitiveParamsFast(LINK_THIS, [PRIM_COLOR, 0])")).not.toEqual([])
+  })
+})
+
+function multiReturnErrors(code: string) {
+  return checkMultiReturnUse(createFullProgram(code)).map((diagnostic) => {
+    expect(diagnostic.code).toBe(MULTI_RETURN_DIAGNOSTIC_CODE)
+    expect(diagnostic.category).toBe(ts.DiagnosticCategory.Error)
+
+    return diagnostic.file!.text.slice(diagnostic.start, diagnostic.start! + diagnostic.length!)
+  })
+}
+
+describe("multi-return values used whole", () => {
+  const prelude = `
+    declare function risky(this: void): void
+    declare const expected: any
+  `
+
+  it("reports a multi-return call used as a condition", () => {
+    expect(
+      multiReturnErrors(`
+        ${prelude}
+        if (pcall(risky)) {}
+        while (!pcall(risky)) {}
+        do {} while ((pcall(risky)))
+        for (; string.match("a", "a"); ) {}
+        const picked = xpcall(risky, print) ? 1 : 2
+        const both = pcall(risky) && true
+        const either = false || coroutine.resume(coroutine.running())
+      `),
+    ).toEqual([
+      "pcall(risky)",
+      "pcall(risky)",
+      "pcall(risky)",
+      'string.match("a", "a")',
+      "xpcall(risky, print)",
+      "pcall(risky)",
+      "coroutine.resume(coroutine.running())",
+    ])
+  })
+
+  it("reports a multi-return call used as an equality operand", () => {
+    expect(
+      multiReturnErrors(`
+        ${prelude}
+        const a = (pcall(risky) as any) === true
+        const b = expected !== xpcall(risky, print)
+        const c = string.match("a", "a") as any == undefined
+        const d = expected != pcall(risky)
+      `),
+    ).toEqual(["pcall(risky)", "xpcall(risky, print)", 'string.match("a", "a")', "pcall(risky)"])
+  })
+
+  it("fails the build through the plugin", () => {
+    const diagnostics = emitDiagnostics(
+      {
+        "main.ts": "declare function risky(this: void): void\nif (pcall(risky)) {}",
+        "slua.d.ts": readFileSync(TYPES_PATH, "utf-8"),
+        "language-extensions.d.ts": readFileSync(LANG_EXT_PATH, "utf-8"),
+      },
+      {},
+    ).filter((diagnostic) => diagnostic.code === MULTI_RETURN_DIAGNOSTIC_CODE)
+
+    expect(diagnostics).toHaveLength(1)
+  })
+
+  it("points at reading the first value", () => {
+    const [diagnostic] = checkMultiReturnUse(
+      createFullProgram(`
+        declare function risky(this: void): void
+        if (pcall(risky)) {}
+      `),
+    )
+
+    expect(diagnostic.messageText).toContain("'pcall(...)[0]'")
+    expect(diagnostic.messageText).toContain("always truthy")
+  })
+
+  it("accepts the first value, destructuring and single-value calls", () => {
+    expect(
+      multiReturnErrors(`
+        ${prelude}
+        declare function single(this: void): boolean
+        declare function anything(this: void): any
+        if (pcall(risky)[0]) {}
+        const ok = pcall(risky)[0] === true
+        const [succeeded] = pcall(risky)
+        const [capture] = string.match("a", "(a)")
+        if (!succeeded || capture === undefined) {}
+        if (single() && anything() === true) {}
+        pcall(risky)
+        const values = [...string.match("ab", "(a)(b)")]
+      `),
+    ).toEqual([])
   })
 })

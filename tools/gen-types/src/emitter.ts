@@ -886,11 +886,10 @@ function addGlobalVariable(sf: SourceFile, gv: GlobalVariable) {
  */
 function functionSignatures(fn: FunctionDef, qualifiedName: string) {
   const override = RETURN_TYPE_OVERRIDES[qualifiedName]
-  const variadicAsArray = ARRAY_RETURN_FUNCTIONS.has(qualifiedName)
 
   const build = (def: FunctionDef | MethodDef) => ({
     parameters: buildParams(def.parameters, false),
-    returnType: override ?? mapReturnType(def.returnType ?? "void", { variadicAsArray }),
+    returnType: override ?? mapReturnType(def.returnType ?? "void"),
     typeParameters: cleanTypeParams(def.typeParameters),
     docs: buildDocs(def.comment ?? fn.comment, def.deprecated ?? fn.deprecated),
   })
@@ -899,14 +898,13 @@ function functionSignatures(fn: FunctionDef, qualifiedName: string) {
 }
 
 /**
- * Variadic-return functions still typed as arrays. Typing them as LuaMultiReturn
- * changes their value-position emit, which slua-projects relies on (gwigz/slua#196).
+ * Return types the YAML can't express. pcall and xpcall return a success flag followed
+ * by the callee's results (a type pack), or by the error.
  */
-const ARRAY_RETURN_FUNCTIONS = new Set(["string.match"])
-
-/** Return types the YAML can't express. */
 const RETURN_TYPE_OVERRIDES: Record<string, string> = {
+  pcall: "LuaMultiReturn<[boolean, ...args: any[]]>",
   "string.gmatch": "LuaIterable<LuaMultiReturn<string[]>>",
+  xpcall: "LuaMultiReturn<[boolean, ...args: any[]]>",
 }
 
 /**

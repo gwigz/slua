@@ -161,10 +161,6 @@ describe("mapReturnType", () => {
     expect(result).toBe("LuaMultiReturn<any[]>")
   })
 
-  it("maps variadic return types to arrays when asked", () => {
-    expect(mapReturnType("...any", { variadicAsArray: true })).toBe("any[]")
-  })
-
   it("maps variadic optional return types with parenthesized unions", () => {
     expect(mapReturnType("...string?")).toBe("LuaMultiReturn<(string | undefined)[]>")
   })

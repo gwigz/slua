@@ -53,6 +53,7 @@ import {
   renamePropertyAccess,
 } from "./ruleset-keys.js"
 import { recordLualibFeatures, reportLualibHelpers } from "./lualib-report.js"
+import { checkMultiReturnUse } from "./multi-return.js"
 import {
   stripInternalJSDocTags,
   stripEmptyModuleBoilerplate,
@@ -686,6 +687,7 @@ function createPlugin(options: SluaPluginOptions = {}): tstl.Plugin {
       }
 
       diagnostics.push(...checkRulesetKeys(program))
+      diagnostics.push(...checkMultiReturnUse(program))
 
       // Pre-scan: skip filter inlining for files with multiple .filter() calls
       // (the shared __TS__ArrayFilter helper is smaller than 2+ inlined loops).

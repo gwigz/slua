@@ -516,14 +516,11 @@ export function mapType(luauType: string): string {
  * just mapped normally.
  *
  * Also handles:
- * - Variadic returns `...T` -> `LuaMultiReturn<T[]>`, or `T[]` with `variadicAsArray`
+ * - Variadic returns `...T` -> `LuaMultiReturn<T[]>`
  * - Tuple returns with optional suffix `(K, V)?` -> `LuaMultiReturn<[K, V]> | undefined`
  * - Variadic pack returns `R...` -> `any`
  */
-export function mapReturnType(
-  luauType: string,
-  options: { variadicAsArray?: boolean } = {},
-): string {
+export function mapReturnType(luauType: string): string {
   const input = luauType.trim()
 
   // Void
@@ -533,9 +530,7 @@ export function mapReturnType(
 
   // Variadic returns are several Lua values, so destructuring must not unpack a table
   if (input.startsWith("...")) {
-    const values = mapVariadicArray(input.slice(3).trim())
-
-    return options.variadicAsArray ? values : `LuaMultiReturn<${values}>`
+    return `LuaMultiReturn<${mapVariadicArray(input.slice(3).trim())}>`
   }
 
   // Variadic type pack reference as return: "R..." -> "any"

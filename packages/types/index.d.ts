@@ -1081,7 +1081,10 @@ declare function pairs<K extends PropertyKey, V>(
  * Executes function f in protected mode, calling it with the provided arguments. Returns a boolean indicating success. If true, it also returns the function's results. If false, it returns the error message.
  * @noSelf
  */
-declare function pcall(f: (...args: any[]) => any, ...args: any[]): any
+declare function pcall(
+  f: (...args: any[]) => any,
+  ...args: any[]
+): LuaMultiReturn<[boolean, ...args: any[]]>
 
 /**
  * Sends all arguments as text privately to the object owner, separated by 4 spaces. The owner must be currently in the same region for the message to be received.
@@ -1193,7 +1196,7 @@ declare function xpcall<E>(
   f: (...args: any[]) => any,
   err: (...args: any[]) => any,
   ...args: any[]
-): any
+): LuaMultiReturn<[boolean, ...args: any[]]>
 
 /** Bitwise operations library. */
 /** @noSelf */
@@ -1687,7 +1690,11 @@ declare namespace string {
   export function lower(src: string): string
 
   /** Returns all occurences of the regex pattern inside the string src, starting from start_index. Returns nil if no match is found. Negative indices count backward from the end of the string. */
-  export function match(src: string, pattern: string, startIndex?: number): (string | undefined)[]
+  export function match(
+    src: string,
+    pattern: string,
+    startIndex?: number,
+  ): LuaMultiReturn<(string | undefined)[]>
 
   /** Packs values into a binary string. */
   export function pack(formatString: string, ...args: any[]): string

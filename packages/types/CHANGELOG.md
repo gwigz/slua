@@ -1,5 +1,29 @@
 # @gwigz/slua-types
 
+## 1.7.0
+
+### Minor Changes
+
+- [`84e7eec`](https://github.com/gwigz/slua/commit/84e7eec5bd56e3c4f7412f9ca3b41560ee36a01c) Thanks [@gwigz](https://github.com/gwigz)! - type pcall, xpcall and string.match as LuaMultiReturn so destructuring them works, and report error 90030 when a multi-return call is used whole as a condition or an equality operand. breaking: `pcall(f) === true` and `if (pcall(f))` no longer compile, use `pcall(f)[0]`
+
+- [`504044d`](https://github.com/gwigz/slua/commit/504044dfbc3e4f4f051c5016c63d99afd21b3407) Thanks [@gwigz](https://github.com/gwigz)! - lljson options take no required replacer, Luau `{}` maps to any table, a callback whose return is optional stays required, the event name aliases list their events again, and `lljson.null_` emits as `lljson.null`. breaking: getfenv, setfenv, loadstring, collectgarbage, graphheap and graphuserheap are no longer declared, since SLua removed them or runs them only locally
+
+- [`9bb2568`](https://github.com/gwigz/slua/commit/9bb2568654d54a7cfe7e2bcb1357964f6c088147) Thanks [@gwigz](https://github.com/gwigz)! - type variadic stdlib returns (select, unpack, coroutine.yield, string.gmatch, 3-arg string.byte and more) as LuaMultiReturn so destructuring them works, and let void callbacks pass to coroutine.create and wrap. breaking: their value-position results are now tables
+
+### Patch Changes
+
+- [`edf5d26`](https://github.com/gwigz/slua/commit/edf5d26222e84fbd1ff3ca82b7962f0ae3e91f1a) Thanks [@gwigz](https://github.com/gwigz)! - ll parameters that take an inventory item accept a UUID as well as a name
+
+- [#198](https://github.com/gwigz/slua/pull/198) [`7f6997f`](https://github.com/gwigz/slua/commit/7f6997f655c0a4239878ad894b9998b67189d808) Thanks [@github-actions](https://github.com/apps/github-actions)! - Update SLua definitions submodule to latest upstream
+
+- [`f12381d`](https://github.com/gwigz/slua/commit/f12381d90d9f1f5b1a6a0be7dc93547cfa55b74f) Thanks [@gwigz](https://github.com/gwigz)! - declare the T of the generic ll list functions, constrain table key type parameters, and type `rotation` as the quaternion library, all of which resolved to any before
+
+- [`c33fe4b`](https://github.com/gwigz/slua/commit/c33fe4ba1a6a4719a3dabd32f4e278e3b9cfb4be) Thanks [@gwigz](https://github.com/gwigz)! - ll functions whose index result is nil when nothing is found say so in their docs, instead of only the LSL "-1 if not found"
+
+- [`f12107f`](https://github.com/gwigz/slua/commit/f12107fee737eb87884bb81b99d503ea748e96ec) Thanks [@gwigz](https://github.com/gwigz)! - declare LuaThread, the coroutine type, which was referenced but missing
+
+- [`9d25975`](https://github.com/gwigz/slua/commit/9d25975de8f1dec0cb597fd8fdbe1b1bdb0179d9) Thanks [@gwigz](https://github.com/gwigz)! - typed-list functions accept a list built at runtime, such as a `list` variable, and keep checking literal lists
+
 ## 1.6.0
 
 ### Minor Changes

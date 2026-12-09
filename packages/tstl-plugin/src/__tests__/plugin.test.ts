@@ -1948,6 +1948,26 @@ describe("optimize: numericConcat", () => {
     expect(lua).toContain("tostring(flag)")
   })
 
+  it("keeps tostring when a number is the whole template", () => {
+    const lua = transpileOptimized("declare const count: number;\nconst msg = `${count}`")
+
+    expect(lua).toContain("tostring(count)")
+  })
+
+  it("leaves a lone string interpolation bare", () => {
+    const lua = transpileOptimized("declare const label: string;\nconst msg = `${label}`")
+
+    expect(lua).toContain("msg = label")
+    expect(lua).not.toContain("tostring")
+  })
+
+  it("strips tostring when numbers are joined to each other", () => {
+    const lua = transpileOptimized("declare const a: number, b: number;\nconst msg = `${a}${b}`")
+
+    expect(lua).toContain("a .. b")
+    expect(lua).not.toContain("tostring")
+  })
+
   it("does not strip tostring without numericConcat flag", () => {
     const lua = transpileSimple("declare const count: number;\nconst msg = `items: ${count}`")
 

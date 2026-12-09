@@ -1,5 +1,11 @@
 # @gwigz/slua-tstl-plugin
 
+## 1.12.1
+
+### Patch Changes
+
+- [#204](https://github.com/gwigz/slua/pull/204) [`089835e`](https://github.com/gwigz/slua/commit/089835edfcbf52e2393bf982415862c4b0a3066c) Thanks [@gwigz](https://github.com/gwigz)! - Keep `tostring` when a template literal is a single number interpolation (`` `${n}` ``) with `numericConcat` on, so the result is a string
+
 ## 1.12.0
 
 ### Minor Changes

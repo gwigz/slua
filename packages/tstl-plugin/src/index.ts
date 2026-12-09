@@ -10,6 +10,7 @@ import {
   createBit32Call,
   isMathFloor,
   isStringOrNumberLike,
+  isStringType,
   extractBtestPattern,
   extractIndexOfPresence,
   extractConcatSelfAssignment,
@@ -599,10 +600,20 @@ function createPlugin(options: SluaPluginOptions = {}): tstl.Plugin {
           parts.push(tstl.createStringLiteral(head, node.head))
         }
 
+        // With nothing to join, `..` never runs, so a lone number stays a number
+        const alone =
+          head.length === 0 &&
+          node.templateSpans.length === 1 &&
+          node.templateSpans[0]!.literal.text.length === 0
+
         for (const span of node.templateSpans) {
           const expr = context.transformExpression(span.expression)
 
-          if (isStringOrNumberLike(context.checker, span.expression)) {
+          const bare = alone
+            ? isStringType(span.expression, context.checker)
+            : isStringOrNumberLike(context.checker, span.expression)
+
+          if (bare) {
             parts.push(expr)
           } else {
             parts.push(

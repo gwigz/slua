@@ -1,5 +1,11 @@
 # @gwigz/slua-tstl-plugin
 
+## 1.12.2
+
+### Patch Changes
+
+- [#206](https://github.com/gwigz/slua/pull/206) [`05ee6d7`](https://github.com/gwigz/slua/commit/05ee6d7b44ad74e8c36b25563e567465cf733598) Thanks [@gwigz](https://github.com/gwigz)! - The filter optimization no longer crashes on optional calls (`fn?.(x)`), and its temps no longer shadow an optional chain's
+
 ## 1.12.1
 
 ### Patch Changes

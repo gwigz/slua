@@ -4,6 +4,7 @@ import { resolve } from "node:path"
 import * as ts from "typescript"
 import * as tstl from "typescript-to-lua"
 import createPlugin from "../index"
+import { createOptimizeTransforms } from "../optimize"
 import {
   transpile as transpileSimple,
   transpileFull as transpile,
@@ -12,6 +13,7 @@ import {
   transpileWithOptimize,
   emitDiagnostics,
   initFull,
+  createFullProgram,
 } from "./helpers"
 
 import type { SluaPluginOptions } from "../index"
@@ -1518,6 +1520,99 @@ describe("optimize: filter", () => {
 
     expect(lua).not.toContain("ipairs")
     expect(lua).toContain("__TS__ArrayFilter")
+  })
+
+  it("compiles an optional call of a possibly undefined function", () => {
+    const lua = transpileWithOptimize(
+      'export function run(say?: (line: string) => void): void {\n  say?.("hello")\n}',
+      { filter: true },
+    )
+
+    expect(lua).toContain("if say ~= nil then")
+    expect(lua).toContain('say("hello")')
+  })
+
+  it("compiles an optional method call", () => {
+    const lua = transpileWithOptimize(
+      "declare const obj: { fn?: (x: number) => void }\nobj.fn?.(1)",
+      { filter: true },
+    )
+
+    expect(lua).toContain("local ____opt_0 = obj.fn")
+    expect(lua).toContain("if ____opt_0 ~= nil then")
+    expect(lua).toContain("____opt_0(obj, 1)")
+  })
+
+  it("inlines a filter reached through an optional chain", () => {
+    const lua = transpileWithOptimize(
+      "declare const arr: number[]\nexport const result = arr?.filter(x => x > 0)",
+      { filter: true },
+    )
+
+    expect(lua).toMatch(/for _, ____filter_v_\d+ in ipairs\(arr\) do/)
+    expect(lua).not.toContain("__TS__ArrayFilter")
+  })
+
+  it("leaves a filter on a possibly undefined array to the lualib", () => {
+    const lua = transpileWithOptimize(
+      "declare let arr: number[] | undefined\nexport const result = arr?.filter(x => x > 0)",
+      { filter: true },
+    )
+
+    expect(lua).toContain("local ____opt_0 = arr")
+    expect(lua).toContain("____opt_0 and __TS__ArrayFilter(")
+    expect(lua).not.toContain("ipairs")
+  })
+
+  it("leaves an optional filter to the lualib in a file with other filter calls", () => {
+    const lua = transpileWithOptimize(
+      "declare const arr: number[]\nconst a = arr?.filter(x => x > 0);\nconst b = arr.filter(x => x < 10)",
+      { filter: true },
+    )
+
+    expect(lua).not.toContain("ipairs")
+    expect(lua).toContain("__TS__ArrayFilter")
+  })
+
+  it("keeps an optional chain's temp apart from an inlined filter's", () => {
+    const lua = transpileWithOptimize(
+      "declare const arr: number[]\ndeclare function get(): { f(list: number[]): number } | undefined\nexport const result = get()?.f(arr.filter(x => x > 0))",
+      { filter: true },
+    )
+
+    const filtered = lua.match(/local (____filter_\d+) = \{\}/)?.[1]
+
+    expect(filtered).toBeDefined()
+    expect(lua).toContain("local ____opt_0 = get()")
+    expect(lua).toMatch(new RegExp(`____opt_0 = ____opt_0_f_\\d+\\(____opt_0, ${filtered}\\)`))
+    expect(lua).not.toContain("local ____opt_0 = {}")
+  })
+
+  it("reads the skip list through a synthesized call's original node", () => {
+    const program = createFullProgram(
+      "declare const arr: number[]\nexport const result = arr.filter(x => x > 0)",
+    )
+    const source = program.getSourceFile("main.ts")!
+    const statement = source.statements[1] as ts.VariableStatement
+    const call = statement.declarationList.declarations[0]!.initializer as ts.CallExpression
+    const access = call.expression as ts.PropertyAccessExpression
+
+    // The shape TSTL's optional-chain transform builds: a parentless copy pointing back at the source call
+    const synthesized = ts.factory.createCallExpression(
+      ts.factory.createPropertyAccessExpression(access.expression, access.name),
+      undefined,
+      call.arguments,
+    )
+
+    ts.setOriginalNode(synthesized, call)
+
+    const checker = program.getTypeChecker()
+    const [inline] = createOptimizeTransforms(new Set())
+    const [skipped] = createOptimizeTransforms(new Set([source.fileName]))
+
+    expect(synthesized.parent).toBeUndefined()
+    expect(inline!.match(synthesized, checker)).toBe(true)
+    expect(skipped!.match(synthesized, checker)).toBe(false)
   })
 
   it("still inlines single filter even when other files have multiple", () => {

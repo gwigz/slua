@@ -125,13 +125,14 @@ function takesOnlyTheValue(callback: ts.Expression, checker: ts.TypeChecker) {
 }
 
 export function createOptimizeTransforms(filterSkipFiles: Set<string>): CallTransform[] {
-  let counter = 0
-
   return [
     // arr.filter(cb) -> inline for loop with ipairs
     {
       match: (node, checker) => {
-        if (filterSkipFiles.has(node.getSourceFile().fileName)) {
+        // An optional chain hands over a synthesized call with no parent, so read the file from the source node
+        const fileName = ts.getOriginalNode(node).getSourceFile()?.fileName
+
+        if (fileName === undefined || filterSkipFiles.has(fileName)) {
           return false
         }
 
@@ -142,10 +143,10 @@ export function createOptimizeTransforms(filterSkipFiles: Set<string>): CallTran
         )
       },
       emit: (node, context) => {
-        const n = counter++
-        const resultId = tstl.createIdentifier(`____opt_${n}`)
-        const valueId = tstl.createIdentifier(`____opt_v_${n}`)
-        const cbId = tstl.createIdentifier(`____opt_fn_${n}`)
+        // TSTL's own temps share this counter, so an optional chain's `____opt_N` is never shadowed
+        const resultId = tstl.createIdentifier(context.createTempName("filter"))
+        const valueId = tstl.createIdentifier(context.createTempName("filter_v"))
+        const cbId = tstl.createIdentifier(context.createTempName("filter_fn"))
 
         const arr = context.transformExpression(
           (node.expression as ts.PropertyAccessExpression).expression,
@@ -163,10 +164,10 @@ export function createOptimizeTransforms(filterSkipFiles: Set<string>): CallTran
           cb.params = cb.params.slice(1)
         }
 
-        // local ____opt_fn_N = <callback>
+        // local ____filter_fn_N = <callback>
         context.addPrecedingStatements(tstl.createVariableDeclarationStatement(cbId, cb, node))
 
-        // local ____opt_N = {}
+        // local ____filter_N = {}
         context.addPrecedingStatements(
           tstl.createVariableDeclarationStatement(
             tstl.cloneIdentifier(resultId),
@@ -175,12 +176,12 @@ export function createOptimizeTransforms(filterSkipFiles: Set<string>): CallTran
           ),
         )
 
-        // ____opt_fn_N(____opt_v_N)
+        // ____filter_fn_N(____filter_v_N)
         const filterCall = tstl.createCallExpression(tstl.cloneIdentifier(cbId), [
           tstl.cloneIdentifier(valueId),
         ])
 
-        // ____opt_N[#____opt_N + 1] = ____opt_v_N
+        // ____filter_N[#____filter_N + 1] = ____filter_v_N
         const appendStmt = tstl.createAssignmentStatement(
           tstl.createTableIndexExpression(
             tstl.cloneIdentifier(resultId),
@@ -196,10 +197,10 @@ export function createOptimizeTransforms(filterSkipFiles: Set<string>): CallTran
           tstl.cloneIdentifier(valueId),
         )
 
-        // if ____opt_fn_N(____opt_v_N) then ... end
+        // if ____filter_fn_N(____filter_v_N) then ... end
         const ifStmt = tstl.createIfStatement(filterCall, tstl.createBlock([appendStmt]))
 
-        // for _, ____opt_v_N in ipairs(arr) do ... end
+        // for _, ____filter_v_N in ipairs(arr) do ... end
         context.addPrecedingStatements(
           tstl.createForInStatement(
             tstl.createBlock([ifStmt]),

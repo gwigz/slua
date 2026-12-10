@@ -274,16 +274,16 @@ const result = arr.filter((x) => x > 0)
 ```
 
 ```lua
-local function ____opt_fn_0(x)
+local function ____filter_fn_2(x)
     return x > 0
 end
-local ____opt_0 = {}
-for _, ____opt_v_0 in ipairs(arr) do
-    if ____opt_fn_0(____opt_v_0) then
-        ____opt_0[#____opt_0 + 1] = ____opt_v_0
+local ____filter_0 = {}
+for _, ____filter_v_1 in ipairs(arr) do
+    if ____filter_fn_2(____filter_v_1) then
+        ____filter_0[#____filter_0 + 1] = ____filter_v_1
     end
 end
-local result = ____opt_0
+local result = ____filter_0
 ```
 
 ### `compoundAssignment`

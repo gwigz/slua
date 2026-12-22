@@ -1399,6 +1399,60 @@ describe("array push", () => {
     })
   })
 
+  // TSTL gives a rest parameter no local when it is only ever spread
+  describe("rest parameters", () => {
+    it("passes a spread rest parameter on as varargs", () => {
+      const lua = transpileSimple(
+        "function add(arr: number[], ...rest: number[]) { arr.push(...rest) }",
+      )
+
+      expect(lua).toContain("table.append(arr, ...)")
+      expect(lua).not.toContain("rest")
+    })
+
+    it("sees a rest parameter through a cast", () => {
+      const lua = transpileSimple(
+        "function add(arr: number[], ...rest: unknown[]) { arr.push(...(rest as number[])) }",
+      )
+
+      expect(lua).toContain("table.append(arr, ...)")
+    })
+
+    it("packs the varargs beside another spread", () => {
+      const lua = transpileSimple(
+        "function add(arr: number[], b: number[], ...rest: number[]) { arr.push(...rest, ...b) }",
+      )
+
+      expect(lua).toMatch(/table\.extend\(\s*table\.extend\(arr, \{\.\.\.\}\),\s*b\s*\)/)
+    })
+
+    it("passes varargs on from arr = [...arr, ...rest]", () => {
+      const lua = transpileSimple(
+        "function add(arr: number[], ...rest: number[]) { arr = [...arr, ...rest]; return arr }",
+      )
+
+      expect(lua).toContain("table.append(arr, ...)")
+    })
+
+    it("uses the local of a rest parameter that was read first", () => {
+      const lua = transpileSimple(
+        "function add(arr: number[], ...rest: number[]) { rest.sort(); arr.push(...rest) }",
+      )
+
+      expect(lua).toContain("local rest = {...}")
+      expect(lua).toContain("table.extend(arr, rest)")
+    })
+
+    it("uses the local of an outer function's rest parameter", () => {
+      const lua = transpileSimple(
+        "function add(arr: number[], ...rest: number[]) { return () => { arr.push(...rest) } }",
+      )
+
+      expect(lua).toContain("local rest = {...}")
+      expect(lua).toContain("table.extend(arr, rest)")
+    })
+  })
+
   describe("negative cases", () => {
     it("leaves a single value to TSTL's inline append", () => {
       const lua = transpileSimple("declare const arr: number[];\narr.push(1)")

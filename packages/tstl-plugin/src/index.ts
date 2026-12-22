@@ -18,6 +18,7 @@ import {
   extractArrayPush,
   extractArrayClear,
   emitChainedExtend,
+  transformSpreadSource,
   getLLIndexSemantics,
   emitLLIndexCall,
   createDetectedIndexAdjustment,
@@ -408,7 +409,7 @@ function createPlugin(options: SluaPluginOptions = {}): tstl.Plugin {
 
           if (concatMatch) {
             const target = context.transformExpression(concatMatch.name)
-            const args = concatMatch.args.map((a) => context.transformExpression(a)) as [
+            const args = concatMatch.args.map((a) => transformSpreadSource(a, context)) as [
               tstl.Expression,
               ...tstl.Expression[],
             ]
@@ -438,10 +439,11 @@ function createPlugin(options: SluaPluginOptions = {}): tstl.Plugin {
 
           if (push) {
             const target = context.transformExpression(push.target)
-            const args = push.args.map((a) => context.transformExpression(a)) as [
-              tstl.Expression,
-              ...tstl.Expression[],
-            ]
+            const args = push.args.map((a) =>
+              push.kind === "extend"
+                ? transformSpreadSource(a, context)
+                : context.transformExpression(a),
+            ) as [tstl.Expression, ...tstl.Expression[]]
 
             const call =
               push.kind === "append"

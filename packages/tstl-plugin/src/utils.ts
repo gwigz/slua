@@ -1,5 +1,6 @@
 import * as ts from "typescript"
 import * as tstl from "typescript-to-lua"
+import { isOptimizedVarArgSpread } from "typescript-to-lua/dist/transformation/visitors/spread.js"
 import { EQUALITY_OPS } from "./constants.js"
 
 /**
@@ -647,20 +648,68 @@ export function extractArrayClear(
   return target
 }
 
+/** The expression inside parentheses, casts and `!`. */
+export function skipOuterExpressions(expression: ts.Expression): ts.Expression {
+  if (
+    ts.isParenthesizedExpression(expression) ||
+    ts.isAsExpression(expression) ||
+    ts.isSatisfiesExpression(expression) ||
+    ts.isNonNullExpression(expression) ||
+    ts.isTypeAssertionExpression(expression)
+  ) {
+    return skipOuterExpressions(expression.expression)
+  }
+
+  return expression
+}
+
+/**
+ * Transforms the array of a spread `...expr`. TSTL gives a rest parameter no
+ * local when it is only ever spread, so one is returned as `...`.
+ */
+export function transformSpreadSource(
+  expr: ts.Expression,
+  context: tstl.TransformationContext,
+): tstl.Expression {
+  const inner = skipOuterExpressions(expr)
+
+  if (ts.isIdentifier(inner)) {
+    const symbol = context.checker.getSymbolAtLocation(inner)
+
+    if (symbol && isOptimizedVarArgSpread(context, symbol, inner)) {
+      return tstl.createDotsLiteral(expr)
+    }
+  }
+
+  return context.transformExpression(expr)
+}
+
 /**
  * Builds nested `table.extend` calls:
  * - Single arg: `table.extend(arr, b)`
  * - Multiple: `table.extend(table.extend(arr, b), c)`
+ * - Varargs alone: `table.append(arr, ...)`, and beside others `{...}`
  */
 export function emitChainedExtend(
   target: tstl.Expression,
   args: [tstl.Expression, ...tstl.Expression[]],
   node: ts.Node,
 ): tstl.CallExpression {
-  let result = createNamespacedCall("table", "extend", [target, args[0]], node)
+  // `table.append` takes the varargs as they are, but returns nothing to chain on
+  if (args.length === 1 && tstl.isDotsLiteral(args[0])) {
+    return createNamespacedCall("table", "append", [target, args[0]], node)
+  }
 
-  for (let i = 1; i < args.length; i++) {
-    result = createNamespacedCall("table", "extend", [result, args[i]], node)
+  const [first, ...rest] = args.map((arg) =>
+    tstl.isDotsLiteral(arg)
+      ? tstl.createTableExpression([tstl.createTableFieldExpression(arg)])
+      : arg,
+  ) as [tstl.Expression, ...tstl.Expression[]]
+
+  let result = createNamespacedCall("table", "extend", [target, first], node)
+
+  for (const arg of rest) {
+    result = createNamespacedCall("table", "extend", [result, arg], node)
   }
 
   return result

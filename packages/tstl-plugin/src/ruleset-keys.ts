@@ -2,6 +2,7 @@ import * as ts from "typescript"
 import * as tstl from "typescript-to-lua"
 import { RULESET_KEYS } from "./generated/ruleset-keys.js"
 import { walkExpression } from "./lua-ast-walk.js"
+import { skipOuterExpressions } from "./utils.js"
 
 /**
  * Ruleset dicts (`HttpRequestParams`, `CameraParams`, ...) are typed with
@@ -364,20 +365,6 @@ function createDiagnostic(
     code,
     source: DIAGNOSTIC_SOURCE,
   }
-}
-
-function skipOuterExpressions(expression: ts.Expression): ts.Expression {
-  if (
-    ts.isParenthesizedExpression(expression) ||
-    ts.isAsExpression(expression) ||
-    ts.isSatisfiesExpression(expression) ||
-    ts.isNonNullExpression(expression) ||
-    ts.isTypeAssertionExpression(expression)
-  ) {
-    return skipOuterExpressions(expression.expression)
-  }
-
-  return expression
 }
 
 /** Positions where a value is checked against a contextual type. */

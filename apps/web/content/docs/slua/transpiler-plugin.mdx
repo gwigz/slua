@@ -159,6 +159,8 @@ A `push` with more than one value compiles to TSTL's `__TS__ArrayPush`, which pa
 | `arr.push(...b)`       | `table.extend(arr, b)`                  |
 | `arr.push(...b, ...c)` | `table.extend(table.extend(arr, b), c)` |
 
+A rest parameter that is only ever spread has no table of its own, so `arr.push(...rest)` compiles to `table.append(arr, ...)`.
+
 This optimization only applies when:
 
 - The expression is a statement (not `const length = arr.push(a, b)`)

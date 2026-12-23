@@ -12,16 +12,6 @@ export const PASCAL_TO_LOWER: Record<string, string> = {
   UUID: "uuid",
 }
 
-/**
- * TSTL treats "bit32" as a Lua keyword and renames it to "____bit32" in output.
- * This is incorrect for Luau where bit32 is a valid global library.
- * The visitor rewrites the mangled name back; the diagnostic is suppressed
- * separately in consumers (e.g. the playground transpiler worker).
- */
-export const TSTL_KEYWORD_FIXUPS: Record<string, string> = {
-  ____bit32: "bit32",
-}
-
 export const BINARY_BITWISE_OPS: Record<number, string> = {
   [ts.SyntaxKind.AmpersandToken]: "band",
   [ts.SyntaxKind.BarToken]: "bor",

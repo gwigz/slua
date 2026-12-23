@@ -30,7 +30,7 @@ export function defineValueOf(
   return declarations.every(isAmbient) ? value : undefined
 }
 
-function isAmbient(node: ts.Node) {
+export function isAmbient(node: ts.Node) {
   if (node.getSourceFile().isDeclarationFile) {
     return true
   }

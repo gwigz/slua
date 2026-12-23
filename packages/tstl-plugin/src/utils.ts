@@ -2,6 +2,7 @@ import * as ts from "typescript"
 import * as tstl from "typescript-to-lua"
 import { isOptimizedVarArgSpread } from "typescript-to-lua/dist/transformation/visitors/spread.js"
 import { EQUALITY_OPS } from "./constants.js"
+import { isAmbient } from "./define.js"
 
 /**
  * Creates a `bit32.<fn>(...args)` Lua call expression.
@@ -18,6 +19,14 @@ export function createBit32Call(
     tstl.createTableIndexExpression(tstl.createIdentifier("bit32"), tstl.createStringLiteral(fn)),
     args,
     node,
+  )
+}
+
+/** Whether `node` names the runtime's `bit32` library, not a script's own binding. */
+export function isBit32Library(node: ts.Identifier, checker: ts.TypeChecker): boolean {
+  return (
+    node.text === "bit32" &&
+    (checker.getSymbolAtLocation(node)?.declarations?.every(isAmbient) ?? true)
   )
 }
 

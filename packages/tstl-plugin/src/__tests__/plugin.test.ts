@@ -346,6 +346,84 @@ describe("double negation", () => {
   })
 })
 
+describe("bit32 library", () => {
+  // `main` holds the script's own diagnostics, `lua` its output
+  const compile = (code: string) => {
+    const result = tstl.transpileVirtualProject(
+      { "main.ts": code, "slua.d.ts": readFileSync(TYPES_PATH, "utf-8") },
+      {
+        luaTarget: tstl.LuaTarget.Luau,
+        luaLibImport: tstl.LuaLibImportKind.Inline,
+        noImplicitSelf: true,
+        noHeader: true,
+        lib: ["lib.esnext.d.ts"],
+        types: ["@typescript-to-lua/language-extensions"],
+        luaPlugins: [{ plugin: createPlugin() as tstl.Plugin }],
+      },
+    )
+
+    return {
+      main: result.diagnostics
+        .filter((diagnostic) => diagnostic.file?.fileName === "main.ts")
+        .map((diagnostic) => ts.flattenDiagnosticMessageText(diagnostic.messageText, "\n")),
+      lua: result.transpiledFiles.find((file) => file.outPath === "main.lua")?.lua,
+    }
+  }
+
+  it("calls the library directly", () => {
+    const { main, lua } = compile("print(bit32.countrz(8))")
+
+    expect(main).toEqual([])
+    expect(lua).toBe("print(bit32.countrz(8))\n")
+  })
+
+  it("reads the library as a value", () => {
+    const { main, lua } = compile(`print(bit32["band"](1, 3))\nprint(bit32)`)
+
+    expect(main).toEqual([])
+    expect(lua).toBe("print(bit32.band(1, 3))\nprint(bit32)\n")
+  })
+
+  it("leaves a script's own bit32 renamed", () => {
+    const { main, lua } = compile(`
+      export {}
+      function read(bit32: { size: number }, mask: number) { return bit32.size & mask }
+      print(read({ size: 3 }, 1))
+    `)
+
+    expect(main).toEqual([])
+    expect(lua).toContain("return bit32.band(____bit32.size, mask)")
+  })
+
+  it("compiles every other global the types declare", () => {
+    const types = ts.createSourceFile(
+      "slua.d.ts",
+      readFileSync(TYPES_PATH, "utf-8"),
+      ts.ScriptTarget.Latest,
+    )
+
+    const names = types.statements.flatMap((statement) => {
+      if (ts.isVariableStatement(statement)) {
+        return statement.declarationList.declarations.map(
+          (declaration) => (declaration.name as ts.Identifier).text,
+        )
+      }
+
+      return (ts.isFunctionDeclaration(statement) || ts.isModuleDeclaration(statement)) &&
+        statement.name
+        ? [statement.name.text]
+        : []
+    })
+
+    // The `$` helpers only exist at compile time, so using one as a value is an error
+    const globals = names.filter((name) => !name.startsWith("$"))
+    const { main } = compile(`export {}\n${globals.map((name) => `print(${name})`).join("\n")}`)
+
+    expect(globals).toContain("bit32")
+    expect(main.filter((message) => message.includes("Invalid ambient identifier"))).toEqual([])
+  })
+})
+
 describe("flat string concatenation", () => {
   const prelude =
     "declare const a: string, b: string, c: string, d: string, n: number, m: number, ok: boolean, o: object, f: (s: string) => void;\n"

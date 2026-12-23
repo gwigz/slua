@@ -1,13 +1,9 @@
 import * as ts from "typescript"
 import * as tstl from "typescript-to-lua"
-import {
-  PASCAL_TO_LOWER,
-  TSTL_KEYWORD_FIXUPS,
-  BINARY_BITWISE_OPS,
-  COMPOUND_BITWISE_OPS,
-} from "./constants.js"
+import { PASCAL_TO_LOWER, BINARY_BITWISE_OPS, COMPOUND_BITWISE_OPS } from "./constants.js"
 import {
   createBit32Call,
+  isBit32Library,
   isMathFloor,
   isStringOrNumberLike,
   isStringType,
@@ -126,6 +122,11 @@ function createPlugin(options: SluaPluginOptions = {}): tstl.Plugin {
           context.diagnostics.push(unflattenedBuilderDiagnostic(node, node.text))
         }
 
+        // TSTL reserves the name, so it would report an error and emit `____bit32`
+        if (isBit32Library(node, context.checker)) {
+          return tstl.createIdentifier("bit32", node)
+        }
+
         const result = context.superTransformExpression(node)
 
         if (tstl.isIdentifier(result) && isDetectedIndexBinding(node, context.checker)) {
@@ -239,10 +240,9 @@ function createPlugin(options: SluaPluginOptions = {}): tstl.Plugin {
 
         renamePropertyAccess(node, result, context.checker)
 
-        // Rewrite identifiers in the Lua AST (PascalCase -> lowercase, TSTL keyword fixups).
+        // Rewrite identifiers in the Lua AST (PascalCase -> lowercase).
         if (tstl.isTableIndexExpression(result) && tstl.isIdentifier(result.table)) {
-          const replacement =
-            PASCAL_TO_LOWER[result.table.text] ?? TSTL_KEYWORD_FIXUPS[result.table.text]
+          const replacement = PASCAL_TO_LOWER[result.table.text]
 
           if (replacement) {
             result.table.text = replacement

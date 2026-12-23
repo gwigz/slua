@@ -197,6 +197,34 @@ This applies when:
 - The callee is a simple identifier (not a method call)
 - The callee's type signature has zero parameters
 
+### Numbered records
+
+A record whose keys are 1, 2, 3 and so on, in order and none missing, is written as a plain list. `const enum` members count as numbers, so a record can keep a name for every field:
+
+```typescript
+const enum Field {
+  Score = 1,
+  Name,
+  Done,
+}
+
+const state = { [Field.Score]: 0, [Field.Name]: "", [Field.Done]: false }
+```
+
+```lua
+local state = {0, "", false}
+```
+
+Luau builds the same table from both, with the same memory and the same `#`, but the list takes fewer instructions. A last value that is a call is written `(call())`, since the end of a list would otherwise take every value it returns.
+
+A field that starts as `undefined` keeps its place, written as `nil`, so it can be set later: `{ [1]: 0, [2]: undefined, [3]: true }` becomes `{0, nil, true}`.
+
+The keys stay when:
+
+- One is missing, out of order, or not a number known at compile time, or the first is 0
+- The record has a spread
+- Most values are locals of the same function. A list has to copy each of those first, so it saves nothing on them. It needs at least two other values for every 16 in the record
+
 ### Negative values
 
 A minus in front of a value that already starts with one is parenthesized, since Luau reads `--` as a comment:

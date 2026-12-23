@@ -2422,6 +2422,179 @@ describe("optimize: tableClear", () => {
   })
 })
 
+/** The record's Lua, with its line breaks and indents closed up. */
+function recordLua(code: string, name = "t") {
+  const lua = transpile(code).replace(/\s+/g, " ")
+
+  return lua.match(new RegExp(`(?:${name} = |return )(\\{.*?\\})(?= |$)`))?.[1]
+}
+
+describe("numbered records", () => {
+  describe("positive cases", () => {
+    it("writes keys 1 to n as a list", () => {
+      expect(recordLua(`export const t = { [1]: "a", [2]: "b" }`)).toBe(`{"a", "b"}`)
+      expect(recordLua(`export const t = { 1: "a", 2: "b", 3: "c" }`)).toBe(`{"a", "b", "c"}`)
+    })
+
+    it("resolves const enum keys", () => {
+      expect(
+        recordLua(`
+          const enum Key { Score = 1, Name, Done }
+          export const t = { [Key.Score]: 0, [Key.Name]: "", [Key.Done]: false }
+        `),
+      ).toBe(`{0, "", false}`)
+    })
+
+    it("writes a record inside another", () => {
+      expect(
+        recordLua(`export const t = { [1]: { [1]: 1, [2]: 2 }, [2]: {}, [3]: { x: 1 } }`),
+      ).toBe(`{{1, 2}, {}, {x = 1}}`)
+    })
+
+    it("keeps a last call to its first result", () => {
+      const lua = recordLua(`
+        declare function pair(): LuaMultiReturn<[number, number]>
+        declare function one(): number
+        declare const o: { m(): number }
+        export const t = { [1]: one(), [2]: { [1]: 1, [2]: o.m() }, [3]: one() }
+      `)
+
+      expect(lua).toBe("{ one(), {1, (o:m())}, (one()) }")
+    })
+
+    it("keeps values in the order they are written", () => {
+      const lua = transpile(`
+        declare function next(): number
+        let i = 0
+        export const t = { [1]: next(), [2]: i++, [3]: next(), [4]: next() }
+      `)
+
+      expect(lua).toMatch(
+        /(\w+) = next\(\)\s+local (\w+) = i\s[^]*\{\s*\1,\s*\2,\s*next\(\),\s*\(next\(\)\)\s*\}/,
+      )
+    })
+
+    it("writes a method and a value that may be undefined", () => {
+      const lua = transpile(`
+        declare const maybe: number | undefined
+        export const t = { [1]() { return 1 }, [2]: maybe, [3]: 0 }
+      `)
+
+      expect(lua).not.toMatch(/\[[123]\] =/)
+    })
+
+    it("writes a nil value in its place", () => {
+      expect(recordLua(`export const t = { [1]: undefined, [2]: "b", [3]: "c" }`)).toBe(
+        `{nil, "b", "c"}`,
+      )
+      expect(recordLua(`export const t = { [1]: "a", [2]: undefined, [3]: "c" }`)).toBe(
+        `{"a", nil, "c"}`,
+      )
+      expect(recordLua(`export const t = { [1]: "a", [2]: "b", [3]: undefined }`)).toBe(
+        `{"a", "b", nil}`,
+      )
+      expect(recordLua(`export const t = { [1]: undefined, [2]: null, [3]: undefined }`)).toBe(
+        `{nil, nil, nil}`,
+      )
+      expect(
+        recordLua(`export const t = { [1]: "a", [2]: undefined as string | undefined, [3]: 0 }`),
+      ).toBe(`{"a", nil, 0}`)
+    })
+
+    it("keeps the place of a field that starts nil and is set later", () => {
+      const lua = transpile(`
+        const enum S { Score = 1, Rival, Name, Timer }
+        interface State {
+          [S.Score]: number
+          [S.Rival]: string | undefined
+          [S.Name]: string
+          [S.Timer]: number | undefined
+        }
+        const state: State = {
+          [S.Score]: 0,
+          [S.Rival]: undefined,
+          [S.Name]: "",
+          [S.Timer]: undefined,
+        }
+        state[S.Rival] = "nya"
+        state[S.Timer] = 5
+        for (const key in state) { print(key) }
+        print((state as unknown as unknown[]).length)
+      `)
+
+      expect(lua).toMatch(/local state = \{\s*0,\s*nil,\s*"",\s*nil\s*\}/)
+      expect(lua).toContain(`state[2] = "nya"`)
+      expect(lua).toContain("state[4] = 5")
+      expect(lua).toContain("in pairs(state)")
+      expect(lua).toContain("#state")
+    })
+
+    it("loads an upvalue either way, so a record of them becomes a list", () => {
+      expect(
+        recordLua(`
+          declare function roll(): number
+          let a = roll(), b = roll()
+          export function f() { return { [1]: a, [2]: b } }
+        `),
+      ).toBe("{a, b}")
+    })
+  })
+
+  describe("negative cases", () => {
+    const keyed = (code: string) => expect(transpile(code)).toMatch(/\[-?\d+\] =/)
+
+    it("keeps keys that start at 0, skip a number or are out of order", () => {
+      keyed(`export const t = { [0]: "a", [1]: "b", [2]: "c" }`)
+      keyed(`export const t = { [1]: "a", [2]: "b", [4]: "c" }`)
+      keyed(`export const t = { [2]: "a", [1]: "b" }`)
+    })
+
+    it("keeps the keys of a record with any other key", () => {
+      keyed(`export const t = { [1]: "a", [2]: "b", name: "c" }`)
+      keyed(`declare const k: number; export const t = { [1]: "a", [2]: "b", [k]: "c" }`)
+      expect(transpile(`export const t = { "1": "a", "2": "b" }`)).toContain(`["1"] = "a"`)
+    })
+
+    it("keeps the keys next to a spread", () => {
+      keyed(`declare const o: { x: number }; export const t = { [1]: "a", [2]: "b", ...o }`)
+    })
+
+    it("keeps the keys when copying locals would make a list bigger", () => {
+      keyed(`
+        export function f(a: number, b: number, c: number) {
+          return { [1]: a, [2]: b, [3]: c as number, [4]: 0 }
+        }
+      `)
+    })
+  })
+
+  it("counts an exported top-level local, which a flattened bundle keeps in a register", () => {
+    const top = (statement: string) => `
+      declare function roll(): number
+      export const a = roll(), b = roll()
+      ${statement}
+    `
+
+    expect(transpile(top("export const t = { [1]: a, [2]: b }"))).toMatch(/\[1\] =/)
+    expect(transpile(top("export const f = () => ({ [1]: a, [2]: b })"))).not.toMatch(/\[1\] =/)
+  })
+
+  it("needs two values that aren't locals for every 16 in the record", () => {
+    const code = (locals: number, others: number) => {
+      const names = Array.from({ length: locals }, (_, i) => `p${i}`)
+      const values = [...names, ...Array.from({ length: others }, () => "0")]
+      const fields = values.map((value, i) => `[${i + 1}]: ${value}`)
+
+      return `export function f(${names.map((n) => `${n}: number`)}) { return { ${fields} } }`
+    }
+
+    expect(transpile(code(14, 2))).not.toMatch(/\[1\] =/)
+    expect(transpile(code(15, 1))).toMatch(/\[1\] =/)
+    expect(transpile(code(13, 4))).not.toMatch(/\[1\] =/)
+    expect(transpile(code(14, 3))).toMatch(/\[1\] =/)
+  })
+})
+
 describe("passthrough arrow closures", () => {
   it("collapses () => fn() to fn when callee has zero params", () => {
     const lua = transpileSimple(

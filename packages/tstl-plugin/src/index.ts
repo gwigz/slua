@@ -52,6 +52,7 @@ import {
 } from "./ruleset-keys.js"
 import { recordLualibFeatures, reportLualibHelpers } from "./lualib-report.js"
 import { checkMultiReturnUse } from "./multi-return.js"
+import { dropListKeys } from "./plain-lists.js"
 import {
   stripInternalJSDocTags,
   stripEmptyModuleBoilerplate,
@@ -207,6 +208,7 @@ function createPlugin(options: SluaPluginOptions = {}): tstl.Plugin {
 
         if (tstl.isTableExpression(result)) {
           replaceShorthandValues(node, result, defineMap, context.checker)
+          dropListKeys(node, result, context.checker)
         }
 
         return result

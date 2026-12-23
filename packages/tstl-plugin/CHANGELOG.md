@@ -1,5 +1,13 @@
 # @gwigz/slua-tstl-plugin
 
+## 1.12.4
+
+### Patch Changes
+
+- [#218](https://github.com/gwigz/slua/pull/218) [`5c60496`](https://github.com/gwigz/slua/commit/5c604962eee3cc3c8a9edfc94cb57f66e5391a72) Thanks [@gwigz](https://github.com/gwigz)! - Scripts can call `bit32` directly: `bit32.countrz(x)` no longer stops with "Invalid ambient identifier name 'bit32'", and a script's own variable named `bit32` is no longer read as the library
+
+- [#218](https://github.com/gwigz/slua/pull/218) [`5c60496`](https://github.com/gwigz/slua/commit/5c604962eee3cc3c8a9edfc94cb57f66e5391a72) Thanks [@gwigz](https://github.com/gwigz)! - A minus in front of a negative value, such as `-Row.Start` with `Start = -380` or `-(-x)`, compiles to `-(-380)` instead of `--380`, which Luau read as a comment
+
 ## 1.12.3
 
 ### Patch Changes

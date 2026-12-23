@@ -174,6 +174,47 @@ export function parenthesizeIfExpressions(file: lua.File): boolean {
   return changed
 }
 
+/** Whether an operand of a unary minus prints with a `-` first. */
+function startsWithMinus(operand: lua.Expression): boolean {
+  if (lua.isNumericLiteral(operand)) {
+    return String(operand.value).startsWith("-")
+  }
+
+  if (lua.isUnaryExpression(operand)) {
+    return operand.operator === lua.SyntaxKind.NegationOperator
+  }
+
+  // Only `^` binds tighter than a unary minus, the printer parenthesizes the rest
+  return (
+    lua.isBinaryExpression(operand) &&
+    operand.operator === lua.SyntaxKind.PowerOperator &&
+    lua.isNumericLiteral(operand.left) &&
+    startsWithMinus(operand.left)
+  )
+}
+
+/**
+ * Parenthesize the operand of a unary minus when it starts with another minus.
+ * TSTL's printer put nothing between the two before 1.37.2, so `-Row.Start` with
+ * `Start = -380` printed as `--380`, which comments out the rest of the line.
+ */
+export function parenthesizeDoubleNegation(file: lua.File): boolean {
+  let changed = false
+
+  walkExpressions(file, (expr) => {
+    if (
+      lua.isUnaryExpression(expr) &&
+      expr.operator === lua.SyntaxKind.NegationOperator &&
+      startsWithMinus(expr.operand)
+    ) {
+      expr.operand = lua.createParenthesizedExpression(expr.operand)
+      changed = true
+    }
+  })
+
+  return changed
+}
+
 export function isConcat(expr: lua.Expression): expr is lua.BinaryExpression {
   return lua.isBinaryExpression(expr) && expr.operator === lua.SyntaxKind.ConcatOperator
 }

@@ -283,6 +283,69 @@ describe("if-expression parentheses", () => {
   })
 })
 
+describe("double negation", () => {
+  const declarations = `
+    const enum Row { Start = -380, End = 380 }
+    declare let n: number
+    declare const o: { v: number }
+  `
+
+  const negated = (expression: string) =>
+    transpileSimple(`${declarations}\nexport const x = ${expression}`)
+
+  it("parenthesizes a negative const enum member", () => {
+    expect(negated("-Row.Start")).toContain("x = -(-380)\n")
+  })
+
+  it("sees through brackets and casts", () => {
+    expect(negated("-(Row.Start)")).toContain("x = -(-380)\n")
+    expect(negated("-(Row.Start as number)")).toContain("x = -(-380)\n")
+    expect(negated("-Row.Start!")).toContain("x = -(-380)\n")
+    expect(negated('-Row["Start"]')).toContain("x = -(-380)\n")
+  })
+
+  it("parenthesizes nested minus signs", () => {
+    expect(negated("-(-n)")).toContain("x = -(-n)\n")
+    expect(negated("- - -n")).toContain("x = -(-(-n))\n")
+    expect(negated("-(-5)")).toContain("x = -(-5)\n")
+  })
+
+  it("parenthesizes a negative infinity", () => {
+    expect(negated("-Number.NEGATIVE_INFINITY")).toContain("x = -(-math.huge)\n")
+  })
+
+  it("parenthesizes a power with a negative base", () => {
+    expect(negated("-(Row.Start ** 2)")).toMatch(/x = -\(.*380.*\^ 2\)\n/)
+  })
+
+  it("parenthesizes a negative define", () => {
+    const lua = transpileWithDefine("declare const OFFSET: number\nexport const x = -OFFSET", {
+      OFFSET: -380,
+    })
+
+    expect(lua).toContain("x = -(-380)\n")
+  })
+
+  it("keeps the code after it on the line", () => {
+    expect(negated("n > 0 ? -Row.Start : 1")).toContain("x = if n > 0 then -(-380) else 1\n")
+    expect(negated("[-Row.Start, 1]")).toContain("x = {-(-380), 1}\n")
+  })
+
+  it("covers the right-hand side of an assignment", () => {
+    const code = `${declarations}\nn -= -Row.Start\no.v += -Row.Start`
+
+    expect(transpileSimple(code)).toContain("n = n - -(-380)\no.v = o.v + -(-380)\n")
+    expect(transpileOptimized(code)).toContain("n -= -(-380)\no.v = o.v + -(-380)\n")
+  })
+
+  it("leaves other minus signs bare", () => {
+    expect(negated("-Row.End")).toContain("x = -380\n")
+    expect(negated("n - -n")).toContain("x = n - -n\n")
+    expect(negated("n - Row.Start")).toContain("x = n - -380\n")
+    expect(negated("-(-n + 1)")).toContain("x = -(-n + 1)\n")
+  })
+})
+
 describe("flat string concatenation", () => {
   const prelude =
     "declare const a: string, b: string, c: string, d: string, n: number, m: number, ok: boolean, o: object, f: (s: string) => void;\n"

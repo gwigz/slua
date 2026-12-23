@@ -60,6 +60,7 @@ import {
   stripInternalJSDocTags,
   stripEmptyModuleBoilerplate,
   parenthesizeIfExpressions,
+  parenthesizeDoubleNegation,
   flattenConcatChains,
   isConcat,
   collapseDefaultParamNilChecks,
@@ -758,6 +759,9 @@ function createPlugin(options: SluaPluginOptions = {}): tstl.Plugin {
         if (opt.minifyNames) {
           dirty = minifyLocalNames(file.luaAst) || dirty
         }
+
+        // Last, so it sees every operand as it will print
+        dirty = parenthesizeDoubleNegation(file.luaAst) || dirty
 
         // Re-print if AST was modified
         if (dirty) {

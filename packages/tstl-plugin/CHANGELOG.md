@@ -1,5 +1,11 @@
 # @gwigz/slua-tstl-plugin
 
+## 1.12.3
+
+### Patch Changes
+
+- [#216](https://github.com/gwigz/slua/pull/216) [`c6f89df`](https://github.com/gwigz/slua/commit/c6f89df9c8fe9662b39ff52110d13c0c7e129899) Thanks [@gwigz](https://github.com/gwigz)! - `arr.push(...rest)` and `arr = [...arr, ...rest]` on a function's own rest parameter no longer compile to an undeclared variable
+
 ## 1.12.2
 
 ### Patch Changes

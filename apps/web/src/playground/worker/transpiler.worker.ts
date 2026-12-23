@@ -54,14 +54,6 @@ function flattenMessage(msg: string | import("typescript").DiagnosticMessageChai
   return rest ? `${msg.messageText}\n${rest}` : msg.messageText
 }
 
-// TSTL treats "bit32" as a Lua keyword even when targeting Luau.
-// The plugin fixes the output; filter the spurious diagnostic here.
-function isTstlKeywordDiagnostic(msg: string | ts.DiagnosticMessageChain) {
-  const text = typeof msg === "string" ? msg : msg.messageText
-
-  return text.includes("Invalid ambient identifier name 'bit32'")
-}
-
 self.addEventListener("message", (event: MessageEvent<WorkerRequest>) => {
   const { code, optimize } = event.data
 
@@ -81,9 +73,7 @@ self.addEventListener("message", (event: MessageEvent<WorkerRequest>) => {
     )
 
     const diagnostics: WorkerDiagnostic[] = result.diagnostics
-      .filter(
-        (data) => data.file?.fileName === "main.ts" && !isTstlKeywordDiagnostic(data.messageText),
-      )
+      .filter((data) => data.file?.fileName === "main.ts")
       .map((data) => ({
         message: flattenMessage(data.messageText),
         start: data.start,

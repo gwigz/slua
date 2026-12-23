@@ -249,6 +249,17 @@ This applies when:
 - The callee is a simple identifier (not a method call)
 - The callee's type signature has zero parameters (so extra args from the caller are harmlessly ignored)
 
+### Negative values
+
+A minus in front of a value that already starts with one is parenthesized, since Luau reads `--` as a comment:
+
+| TypeScript   | Lua output |
+| ------------ | ---------- |
+| `-(-x)`      | `-(-x)`    |
+| `-Row.Start` | `-(-380)`  |
+
+`Row.Start` is a `const enum` member set to `-380`.
+
 ### String concatenation
 
 JS `+` is left-associative, so TSTL nests `+` chains and template literals to the left: `` `${a}-${b}!` `` printed as `((a .. "-") .. b) .. "!"`. Lua's `..` is right-associative, so the plugin regroups each chain to the right. It prints without parentheses, and Luau compiles it to a single `CONCAT` instead of one per operator:

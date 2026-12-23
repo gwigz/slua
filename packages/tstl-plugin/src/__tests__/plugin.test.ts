@@ -283,6 +283,147 @@ describe("if-expression parentheses", () => {
   })
 })
 
+describe("double negation", () => {
+  const declarations = `
+    const enum Row { Start = -380, End = 380 }
+    declare let n: number
+    declare const o: { v: number }
+  `
+
+  const negated = (expression: string) =>
+    transpileSimple(`${declarations}\nexport const x = ${expression}`)
+
+  it("parenthesizes a negative const enum member", () => {
+    expect(negated("-Row.Start")).toContain("x = -(-380)\n")
+  })
+
+  it("sees through brackets and casts", () => {
+    expect(negated("-(Row.Start)")).toContain("x = -(-380)\n")
+    expect(negated("-(Row.Start as number)")).toContain("x = -(-380)\n")
+    expect(negated("-Row.Start!")).toContain("x = -(-380)\n")
+    expect(negated('-Row["Start"]')).toContain("x = -(-380)\n")
+  })
+
+  it("parenthesizes nested minus signs", () => {
+    expect(negated("-(-n)")).toContain("x = -(-n)\n")
+    expect(negated("- - -n")).toContain("x = -(-(-n))\n")
+    expect(negated("-(-5)")).toContain("x = -(-5)\n")
+  })
+
+  it("parenthesizes a negative infinity", () => {
+    expect(negated("-Number.NEGATIVE_INFINITY")).toContain("x = -(-math.huge)\n")
+  })
+
+  it("parenthesizes a power with a negative base", () => {
+    expect(negated("-(Row.Start ** 2)")).toMatch(/x = -\(.*380.*\^ 2\)\n/)
+  })
+
+  it("parenthesizes a negative define", () => {
+    const lua = transpileWithDefine("declare const OFFSET: number\nexport const x = -OFFSET", {
+      OFFSET: -380,
+    })
+
+    expect(lua).toContain("x = -(-380)\n")
+  })
+
+  it("keeps the code after it on the line", () => {
+    expect(negated("n > 0 ? -Row.Start : 1")).toContain("x = if n > 0 then -(-380) else 1\n")
+    expect(negated("[-Row.Start, 1]")).toContain("x = {-(-380), 1}\n")
+  })
+
+  it("covers the right-hand side of an assignment", () => {
+    const code = `${declarations}\nn -= -Row.Start\no.v += -Row.Start`
+
+    expect(transpileSimple(code)).toContain("n = n - -(-380)\no.v = o.v + -(-380)\n")
+    expect(transpileOptimized(code)).toContain("n -= -(-380)\no.v = o.v + -(-380)\n")
+  })
+
+  it("leaves other minus signs bare", () => {
+    expect(negated("-Row.End")).toContain("x = -380\n")
+    expect(negated("n - -n")).toContain("x = n - -n\n")
+    expect(negated("n - Row.Start")).toContain("x = n - -380\n")
+    expect(negated("-(-n + 1)")).toContain("x = -(-n + 1)\n")
+  })
+})
+
+describe("bit32 library", () => {
+  // `main` holds the script's own diagnostics, `lua` its output
+  const compile = (code: string) => {
+    const result = tstl.transpileVirtualProject(
+      { "main.ts": code, "slua.d.ts": readFileSync(TYPES_PATH, "utf-8") },
+      {
+        luaTarget: tstl.LuaTarget.Luau,
+        luaLibImport: tstl.LuaLibImportKind.Inline,
+        noImplicitSelf: true,
+        noHeader: true,
+        lib: ["lib.esnext.d.ts"],
+        types: ["@typescript-to-lua/language-extensions"],
+        luaPlugins: [{ plugin: createPlugin() as tstl.Plugin }],
+      },
+    )
+
+    return {
+      main: result.diagnostics
+        .filter((diagnostic) => diagnostic.file?.fileName === "main.ts")
+        .map((diagnostic) => ts.flattenDiagnosticMessageText(diagnostic.messageText, "\n")),
+      lua: result.transpiledFiles.find((file) => file.outPath === "main.lua")?.lua,
+    }
+  }
+
+  it("calls the library directly", () => {
+    const { main, lua } = compile("print(bit32.countrz(8))")
+
+    expect(main).toEqual([])
+    expect(lua).toBe("print(bit32.countrz(8))\n")
+  })
+
+  it("reads the library as a value", () => {
+    const { main, lua } = compile(`print(bit32["band"](1, 3))\nprint(bit32)`)
+
+    expect(main).toEqual([])
+    expect(lua).toBe("print(bit32.band(1, 3))\nprint(bit32)\n")
+  })
+
+  it("leaves a script's own bit32 renamed", () => {
+    const { main, lua } = compile(`
+      export {}
+      function read(bit32: { size: number }, mask: number) { return bit32.size & mask }
+      print(read({ size: 3 }, 1))
+    `)
+
+    expect(main).toEqual([])
+    expect(lua).toContain("return bit32.band(____bit32.size, mask)")
+  })
+
+  it("compiles every other global the types declare", () => {
+    const types = ts.createSourceFile(
+      "slua.d.ts",
+      readFileSync(TYPES_PATH, "utf-8"),
+      ts.ScriptTarget.Latest,
+    )
+
+    const names = types.statements.flatMap((statement) => {
+      if (ts.isVariableStatement(statement)) {
+        return statement.declarationList.declarations.map(
+          (declaration) => (declaration.name as ts.Identifier).text,
+        )
+      }
+
+      return (ts.isFunctionDeclaration(statement) || ts.isModuleDeclaration(statement)) &&
+        statement.name
+        ? [statement.name.text]
+        : []
+    })
+
+    // The `$` helpers only exist at compile time, so using one as a value is an error
+    const globals = names.filter((name) => !name.startsWith("$"))
+    const { main } = compile(`export {}\n${globals.map((name) => `print(${name})`).join("\n")}`)
+
+    expect(globals).toContain("bit32")
+    expect(main.filter((message) => message.includes("Invalid ambient identifier"))).toEqual([])
+  })
+})
+
 describe("flat string concatenation", () => {
   const prelude =
     "declare const a: string, b: string, c: string, d: string, n: number, m: number, ok: boolean, o: object, f: (s: string) => void;\n"

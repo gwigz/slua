@@ -1,13 +1,9 @@
 import * as ts from "typescript"
 import * as tstl from "typescript-to-lua"
-import {
-  PASCAL_TO_LOWER,
-  TSTL_KEYWORD_FIXUPS,
-  BINARY_BITWISE_OPS,
-  COMPOUND_BITWISE_OPS,
-} from "./constants.js"
+import { PASCAL_TO_LOWER, BINARY_BITWISE_OPS, COMPOUND_BITWISE_OPS } from "./constants.js"
 import {
   createBit32Call,
+  isBit32Library,
   isMathFloor,
   isStringOrNumberLike,
   isStringType,
@@ -60,6 +56,7 @@ import {
   stripInternalJSDocTags,
   stripEmptyModuleBoilerplate,
   parenthesizeIfExpressions,
+  parenthesizeDoubleNegation,
   flattenConcatChains,
   isConcat,
   collapseDefaultParamNilChecks,
@@ -123,6 +120,11 @@ function createPlugin(options: SluaPluginOptions = {}): tstl.Plugin {
         // A builder root reaching TSTL means the plugin couldn't flatten its call
         if (BUILDER_ROOTS[node.text] && isUnflattenedBuilderRoot(node)) {
           context.diagnostics.push(unflattenedBuilderDiagnostic(node, node.text))
+        }
+
+        // TSTL reserves the name, so it would report an error and emit `____bit32`
+        if (isBit32Library(node, context.checker)) {
+          return tstl.createIdentifier("bit32", node)
         }
 
         const result = context.superTransformExpression(node)
@@ -238,10 +240,9 @@ function createPlugin(options: SluaPluginOptions = {}): tstl.Plugin {
 
         renamePropertyAccess(node, result, context.checker)
 
-        // Rewrite identifiers in the Lua AST (PascalCase -> lowercase, TSTL keyword fixups).
+        // Rewrite identifiers in the Lua AST (PascalCase -> lowercase).
         if (tstl.isTableIndexExpression(result) && tstl.isIdentifier(result.table)) {
-          const replacement =
-            PASCAL_TO_LOWER[result.table.text] ?? TSTL_KEYWORD_FIXUPS[result.table.text]
+          const replacement = PASCAL_TO_LOWER[result.table.text]
 
           if (replacement) {
             result.table.text = replacement
@@ -758,6 +759,9 @@ function createPlugin(options: SluaPluginOptions = {}): tstl.Plugin {
         if (opt.minifyNames) {
           dirty = minifyLocalNames(file.luaAst) || dirty
         }
+
+        // Last, so it sees every operand as it will print
+        dirty = parenthesizeDoubleNegation(file.luaAst) || dirty
 
         // Re-print if AST was modified
         if (dirty) {

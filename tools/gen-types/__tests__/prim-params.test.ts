@@ -81,3 +81,17 @@ describe("ParsePrimParams type validation", () => {
     expect(success).toBe(false)
   })
 })
+
+test("PRIM_TYPE getters return the shape tuple and consume no shape arguments", () => {
+  const result = checkCompiles(`
+    const shape = ll.GetPrimitiveParams([PRIM_TYPE]);
+    const named = ll.GetLinkPrimitiveParams(1, [PRIM_TYPE, PRIM_NAME]);
+    const sculpt: typeof shape = [PRIM_TYPE_SCULPT, "texture", 0];
+    const withName: typeof named = [PRIM_TYPE_SCULPT, "texture", 0, "sculpt"];
+    // @ts-expect-error PRIM_NAME returns a string
+    const wrong: typeof named = [PRIM_TYPE_SCULPT, "texture", 0, 123];
+  `)
+
+  expect(result.output).toBe("")
+  expect(result.success).toBe(true)
+})

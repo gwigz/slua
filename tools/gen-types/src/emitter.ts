@@ -1903,26 +1903,7 @@ export function emitAll(
         lines.push("  T extends readonly [] ? [] :")
         lines.push("  T extends readonly [infer K, ...infer Rest]")
 
-        if (subDispatch) {
-          const subMapName = `${subDispatch.name}Map`
-
-          lines.push(`    ? K extends typeof ${subDispatch.constant}`)
-          lines.push("      ? Rest extends readonly [infer S, ...infer ShapeRest]")
-          lines.push(`        ? S extends keyof ${subMapName}`)
-          lines.push(
-            `          ? ShapeRest extends readonly [...${subMapName}[S], ...infer Remaining]`,
-          )
-          lines.push(
-            `            ? [type: S, ...{ [I in keyof ${subMapName}[S]]: ${subMapName}[S][I] | undefined }, ...${mapperName}<Remaining>]`,
-          )
-          lines.push("            : never")
-          lines.push("          : never")
-          lines.push("        : never")
-          lines.push(`      : K extends keyof ${mapName} & keyof ${returnMapName}`)
-        } else {
-          lines.push(`    ? K extends keyof ${mapName} & keyof ${returnMapName}`)
-        }
-
+        lines.push(`    ? K extends keyof ${mapName} & keyof ${returnMapName}`)
         lines.push(`      ? Rest extends readonly [...${mapName}[K], ...infer Remaining]`)
         lines.push(`        ? [...${returnMapName}[K], ...${mapperName}<Remaining>]`)
         lines.push("        : never")

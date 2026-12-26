@@ -147,12 +147,16 @@ export async function startControlServer(
 ): Promise<ControlServer> {
   const path = controlPath(root)
   const peers = new Set<JsonRpcPeer>()
+  const attached = new Set<JsonRpcPeer>()
 
   const serve = async (socket: Socket) => {
     const peer = new JsonRpcPeer(socketTransport(socket))
 
     peers.add(peer)
-    peer.onClose(() => peers.delete(peer))
+    peer.onClose(() => {
+      peers.delete(peer)
+      attached.delete(peer)
+    })
 
     peer.handle("session.ping", (params?: { timestamp?: number }) => ({
       timestamp: params?.timestamp ?? 0,
@@ -206,7 +210,10 @@ export async function startControlServer(
       peer.handle(method, (params) => handlers.forward(method, params))
     }
 
-    peer.notify("session.ok", {})
+    if (peers.has(peer)) {
+      peer.notify("session.ok", {})
+      attached.add(peer)
+    }
   }
 
   const server: Server = createServer((socket: Socket) => {
@@ -271,11 +278,11 @@ export async function startControlServer(
     path,
 
     get clients() {
-      return peers.size
+      return attached.size
     },
 
     broadcast(method, params) {
-      for (const peer of peers) {
+      for (const peer of attached) {
         try {
           peer.notify(method, params)
         } catch {

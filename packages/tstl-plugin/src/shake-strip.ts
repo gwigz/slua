@@ -19,8 +19,23 @@ export function stripDeadExports(source: string, survivingExports: Set<string>):
 
     stmtNames.set(stmt, names)
 
-    for (const name of names) {
-      declarations.set(name, stmt)
+    if (
+      ts.isExportDeclaration(stmt) &&
+      !stmt.moduleSpecifier &&
+      stmt.exportClause &&
+      ts.isNamedExports(stmt.exportClause)
+    ) {
+      // A local export points at its implementation. Keep the implementation's
+      // references, and follow only the selected specifier for an alias.
+      for (const specifier of stmt.exportClause.elements) {
+        if (!declarations.has(specifier.name.text)) {
+          declarations.set(specifier.name.text, specifier)
+        }
+      }
+    } else {
+      for (const name of names) {
+        declarations.set(name, stmt)
+      }
     }
   }
 
@@ -213,8 +228,7 @@ function collectReferences(node: ts.Node, declarations: Map<string, ts.Node>, re
   // For re-exports with a module specifier (`export { a, b } from "./x"`), the
   // sibling specifiers don't reference each other — each name is an independent
   // pass-through. Skip recursion so reachability of one name doesn't drag
-  // siblings in. Local named exports without `from` still recurse, since their
-  // specifiers reference local declarations of the same name.
+  // siblings in.
   if (
     ts.isExportDeclaration(node) &&
     node.exportClause &&

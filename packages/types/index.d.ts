@@ -1733,7 +1733,7 @@ declare namespace table {
    */
   export function foreach<K extends PropertyKey, V, R>(
     t: Record<K, V>,
-    f: ((this: void, key: K, value: V) => R) | undefined,
+    f: (this: void, key: K, value: V) => R | undefined,
   ): R | undefined
 
   /**
@@ -1742,7 +1742,7 @@ declare namespace table {
    */
   export function foreachi<V, R>(
     a: V[],
-    f: ((this: void, index: number, value: V) => R) | undefined,
+    f: (this: void, index: number, value: V) => R | undefined,
   ): R | undefined
 
   /**
@@ -8143,23 +8143,11 @@ interface PrimParamGetReturnMap {
 type MapPrimParamGet<T extends readonly unknown[]> = T extends readonly []
   ? []
   : T extends readonly [infer K, ...infer Rest]
-    ? K extends typeof PRIM_TYPE
-      ? Rest extends readonly [infer S, ...infer ShapeRest]
-        ? S extends keyof PrimTypeShapeMap
-          ? ShapeRest extends readonly [...PrimTypeShapeMap[S], ...infer Remaining]
-            ? [
-                type: S,
-                ...{ [I in keyof PrimTypeShapeMap[S]]: PrimTypeShapeMap[S][I] | undefined },
-                ...MapPrimParamGet<Remaining>,
-              ]
-            : never
-          : never
+    ? K extends keyof PrimParamGetMap & keyof PrimParamGetReturnMap
+      ? Rest extends readonly [...PrimParamGetMap[K], ...infer Remaining]
+        ? [...PrimParamGetReturnMap[K], ...MapPrimParamGet<Remaining>]
         : never
-      : K extends keyof PrimParamGetMap & keyof PrimParamGetReturnMap
-        ? Rest extends readonly [...PrimParamGetMap[K], ...infer Remaining]
-          ? [...PrimParamGetReturnMap[K], ...MapPrimParamGet<Remaining>]
-          : never
-        : never
+      : never
     : unknown[]
 
 /** Maps each constant to the tuple of arguments that follow it. */

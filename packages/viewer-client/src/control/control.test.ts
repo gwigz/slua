@@ -169,6 +169,8 @@ describe("the control socket", () => {
 
     await new Promise((done) => setTimeout(done, 100))
 
+    server.broadcast("runtime.debug", { message: "pending handshake" })
+
     // Asked without ever answering the handshake the session just sent.
     rogue.write(`${JSON.stringify({ jsonrpc: "2.0", id: 1, method: "control.status" })}\n`)
     rogue.write(`${JSON.stringify({ jsonrpc: "2.0", id: 2, method: "object.list" })}\n`)
@@ -182,6 +184,8 @@ describe("the control socket", () => {
     expect(seen).not.toContain('"cursor":7')
     expect(recorded.forwarded).toEqual([])
     expect(seen).toContain("-32601")
+    expect(seen).not.toContain("pending handshake")
+    expect(server.clients).toBe(1)
 
     rogue.destroy()
   })

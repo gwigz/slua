@@ -11,7 +11,7 @@ import type { ViewerClient } from "../../client.js"
 import type { ControlClient } from "../../control/client.js"
 import type { RuntimeDebug } from "../../protocol/types.js"
 import type { Command, GlobalFlags } from "../args.js"
-import { openClient, projectRoot } from "../connect.js"
+import { openClient, openControl, projectRoot } from "../connect.js"
 import type { Reporter } from "../output.js"
 import { runSession } from "../session.js"
 import { replayLogs, sinceParams } from "./control.js"
@@ -138,18 +138,16 @@ export async function logsCommand(
   // Nothing to stream from, but the session that died wrote down what it saw,
   // which is when someone asks what the script said.
   if (command.since && !command.follow) {
-    const { client, control } = await openClient(global, reporter)
+    const control = await openControl(global, reporter)
 
     if (!control) {
-      client.close()
-
       return await replayLogs(await projectRoot(), command.since, reporter)
     }
 
     try {
       await replay(control, command, reporter)
     } finally {
-      client.close()
+      control.close()
     }
 
     return 0

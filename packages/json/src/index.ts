@@ -643,7 +643,7 @@ function parseFloat(payload: string, original: string) {
 
   const num = Number(trimmed)
 
-  if (Number.isNaN(num)) {
+  if (trimmed === "" || Number.isNaN(num)) {
     throw new Error(`malformed tagged float: ${original}`)
   }
 
@@ -710,7 +710,7 @@ function decodeTaggedKey(key: string, codec: ResolvedCodec) {
       return String(parseInteger(payload, key))
 
     case "b":
-      return payload === "1" ? "true" : "false"
+      return String(parseTaggedString(key, codec))
 
     case "u": {
       const u = parseUUID(payload, key, codec)

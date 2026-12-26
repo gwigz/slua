@@ -26,19 +26,29 @@ export interface OpenedClient {
  * starting again beside it. With none running, this is the direct connection.
  */
 export async function openClient(global: GlobalFlags, reporter: Reporter): Promise<OpenedClient> {
-  const direct = async (): Promise<OpenedClient> => ({
-    client: await ViewerClient.connect({ port: global.port, timeoutMs: global.timeoutMs }),
-  })
+  const control = await openControl(global, reporter)
 
+  if (control) {
+    return { client: control, control }
+  }
+
+  return { client: await ViewerClient.connect({ port: global.port, timeoutMs: global.timeoutMs }) }
+}
+
+/** Attach only to an existing session, without opening a new viewer connection. */
+export async function openControl(
+  global: GlobalFlags,
+  reporter: Reporter,
+): Promise<ControlClient | undefined> {
   if (global.direct) {
-    return await direct()
+    return undefined
   }
 
   const root = await projectRoot()
   const session = await readSession(root)
 
   if (!session) {
-    return await direct()
+    return undefined
   }
 
   try {
@@ -56,7 +66,7 @@ export async function openClient(global: GlobalFlags, reporter: Reporter): Promi
 
     reporter.note(pc.dim(`through the session in ${displayPath(root)}`))
 
-    return { client: control, control }
+    return control
   } catch (error) {
     // A session file outlives the process that wrote it, so failing to connect
     // means nobody is there. Said out loud all the same, since a timed-out
@@ -69,7 +79,7 @@ export async function openClient(global: GlobalFlags, reporter: Reporter): Promi
       ),
     )
 
-    return await direct()
+    return undefined
   }
 }
 

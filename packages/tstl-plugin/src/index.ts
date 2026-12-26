@@ -119,7 +119,7 @@ function createPlugin(options: SluaPluginOptions = {}): tstl.Plugin {
         }
 
         // A builder root reaching TSTL means the plugin couldn't flatten its call
-        if (BUILDER_ROOTS[node.text] && isUnflattenedBuilderRoot(node)) {
+        if (isUnflattenedBuilderRoot(node) && Object.hasOwn(BUILDER_ROOTS, node.text)) {
           context.diagnostics.push(unflattenedBuilderDiagnostic(node, node.text))
         }
 
@@ -244,10 +244,8 @@ function createPlugin(options: SluaPluginOptions = {}): tstl.Plugin {
 
         // Rewrite identifiers in the Lua AST (PascalCase -> lowercase).
         if (tstl.isTableIndexExpression(result) && tstl.isIdentifier(result.table)) {
-          const replacement = PASCAL_TO_LOWER[result.table.text]
-
-          if (replacement) {
-            result.table.text = replacement
+          if (Object.hasOwn(PASCAL_TO_LOWER, result.table.text)) {
+            result.table.text = PASCAL_TO_LOWER[result.table.text]
           }
         }
 

@@ -778,3 +778,14 @@ describe("review fixes", () => {
     expect(() => sldecode('"!i1.5"')).toThrow("malformed tagged integer")
   })
 })
+
+it("rejects empty float tags in keys and values", () => {
+  for (const tag of ["!f", "!f   "]) {
+    expect(() => sldecode(JSON.stringify(tag))).toThrow("malformed tagged float")
+    expect(() => sldecode(JSON.stringify({ [tag]: 1 }))).toThrow("malformed tagged float")
+  }
+})
+
+it("rejects malformed boolean keys instead of overwriting false", () => {
+  expect(() => sldecode('{"!b0":1,"!b2":2}')).toThrow("malformed tagged boolean")
+})

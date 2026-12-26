@@ -350,3 +350,15 @@ describe("webSocketTransport", () => {
     )
   })
 })
+
+it("reports a dropped transport during handshake before the session timeout", async () => {
+  const transport = new FakeTransport()
+  const connecting = ViewerConnection.connect({
+    transport: async () => transport,
+    handshakeTimeoutMs: 500,
+  })
+
+  await ready(transport)
+  transport.close()
+  await expect(connecting).rejects.toThrow(/closed.*handshake/)
+})

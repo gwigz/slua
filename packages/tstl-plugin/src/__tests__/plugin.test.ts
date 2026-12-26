@@ -1245,8 +1245,7 @@ describe("ll.* index-semantics", () => {
     const lua = transpile("declare const a: list, b: list;\nconst idx = ll.ListFindList(a, b)")
 
     expect(lua).toContain("ll.ListFindList(a, b)")
-    expect(lua).toContain("____tmp and")
-    expect(lua).toContain("____tmp - 1")
+    expect(lua).toMatch(/(____tmp_\d+) and \(\1 - 1\)/)
   })
 
   it("does not adjust non-index function args", () => {
@@ -1266,8 +1265,7 @@ describe("ll.* index-semantics", () => {
     expect(lua).toContain("ll.ListFindStrided")
     expect(lua).toMatch(/1,\s*\n\s*11,\s*\n\s*2/)
     // Return is index-return
-    expect(lua).toContain("____tmp and")
-    expect(lua).toContain("____tmp - 1")
+    expect(lua).toMatch(/(____tmp_\d+) and \(\1 - 1\)/)
   })
 })
 
@@ -1662,6 +1660,7 @@ describe("optimize: filter", () => {
     )
 
     expect(lua).toContain("ipairs(arr)")
+    expect(lua).toMatch(/function (\w+)\(x\)[\s\S]*for _, (\w+) in ipairs\(arr\) do\s+if \1\(\2\)/)
     expect(lua).not.toContain("__TS__ArrayFilter")
   })
 
@@ -3181,4 +3180,78 @@ describe("continue", () => {
     expect(lua).toMatch(nativeContinue)
     expect(lua).not.toContain("__continue")
   })
+})
+
+it("leaves ordinary calls named after prototype members out of builder diagnostics", () => {
+  const diagnostics = emitDiagnostics(
+    { "main.ts": "function valueOf() { return 1 }\nexport const x = valueOf()" },
+    {},
+  )
+
+  expect(diagnostics.map((diagnostic) => diagnostic.code)).not.toContain(90020)
+})
+
+it("leaves property reads on objects named after prototype members intact", () => {
+  const lua = transpileSimple("const valueOf = { x: 42 }; export const x = valueOf.x")
+
+  expect(lua).toContain("valueOf.x")
+})
+
+it("keeps a captured outer parameter distinct from a one-letter inner parameter", () => {
+  const lua = transpileWithOptimize(
+    "function outer(longValue: number) { return (a: number) => longValue + a }",
+    { minifyNames: true },
+  )
+
+  const addition = lua.match(/return (\w+) \+ (\w+)/)!
+
+  expect(addition[1]).not.toBe(addition[2])
+  expect(lua).toContain(`function outer(${addition[1]})`)
+  expect(lua).toContain(`function(${addition[2]})`)
+})
+
+it("passes a filter predicate its value after any implicit self argument", () => {
+  const code =
+    "declare const arr: number[]; function positive(value: number) { return value > 0 }\nconst x = arr.filter(positive)"
+
+  expect(transpileWithOptimize(code, { filter: true }, false)).toMatch(
+    /____filter_fn_\d+\(nil, ____filter_v_\d+\)/,
+  )
+  expect(transpileWithOptimize(code, { filter: true })).toMatch(
+    /____filter_fn_\d+\(____filter_v_\d+\)/,
+  )
+})
+
+it("does not treat any as evidence of an array", () => {
+  const lua = transpileSimple(`
+    declare let value: any;
+    declare const numbers: number[];
+    value.includes("a")
+    value = [...value, ...numbers]
+  `)
+
+  expect(lua).not.toContain("table.find")
+  expect(lua).not.toContain("table.extend")
+})
+
+it("preserves a non-array concat method even with array arguments", () => {
+  const lua = transpileSimple(`
+    interface Custom { concat(xs: number[]): Custom }
+    declare let value: Custom
+    declare const numbers: number[]
+    value = value.concat(numbers)
+  `)
+
+  expect(lua).not.toContain("table.extend")
+  expect(lua).toContain("value = value:concat(numbers)")
+})
+
+it("adjusts independent index results on both sides of a bitwise operation", () => {
+  const lua = transpile('const mask = ll.SubStringIndex("a", "a")! | ll.SubStringIndex("bc", "c")!')
+  const temps = [...lua.matchAll(/local (\w+) = ll.SubStringIndex/g)].map((match) => match[1])
+
+  expect(temps).toHaveLength(2)
+  expect(temps[0]).not.toBe(temps[1])
+  expect(lua).toContain(`${temps[0]} - 1`)
+  expect(lua).toContain(`${temps[1]} - 1`)
 })

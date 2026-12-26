@@ -1,5 +1,5 @@
 import type { ViewerClient } from "./client.js"
-import { ConnectionClosedError, RpcError, RpcErrorCode } from "./protocol/errors.js"
+import { RpcError, RpcErrorCode } from "./protocol/errors.js"
 import type {
   LinkedObject,
   ObjectInventoryItem,
@@ -148,11 +148,9 @@ function linkMatches(link: LinkedObject, needle: string, ambiguous: boolean): bo
 
   // Sibling prims often share a name, so the viewer disambiguates them as
   // "Name (linkNumber)". Accept both forms.
-  if (ambiguous) {
-    return needle === `${link.linkName} (${link.linkNumber})`
-  }
-
-  return link.linkName === needle
+  return (
+    (!ambiguous && link.linkName === needle) || needle === `${link.linkName} (${link.linkNumber})`
+  )
 }
 
 export interface ResolvedItem {
@@ -177,21 +175,22 @@ export function eachPrim(
   ]
 }
 
+class MissingListingError extends Error {}
+
 export function findItem(object: PublishedObject, ref: ObjectRef): ResolvedItem {
   if (ref.link !== undefined) {
     const links = object.linkedObjects ?? []
-    const names = links.map((link) => link.linkName)
-    const ambiguous = new Set(names).size !== names.length
+    const ambiguous = links.filter((link) => link.linkName === ref.link).length > 1
     const link = links.find((candidate) => linkMatches(candidate, ref.link!, ambiguous))
 
     if (!link) {
-      throw new Error(`no linked prim "${ref.link}" in ${object.objectName}`)
+      throw new MissingListingError(`no linked prim "${ref.link}" in ${object.objectName}`)
     }
 
     const item = (link.inventory ?? []).find((candidate) => itemMatches(candidate, ref.item))
 
     if (!item) {
-      throw new Error(`no item "${ref.item}" in linked prim ${link.linkName}`)
+      throw new MissingListingError(`no item "${ref.item}" in linked prim ${link.linkName}`)
     }
 
     return { object, primId: link.linkId, itemId: item.itemId, item }
@@ -205,7 +204,7 @@ export function findItem(object: PublishedObject, ref: ObjectRef): ResolvedItem 
     }
   }
 
-  throw new Error(`no item "${ref.item}" in ${object.objectName}`)
+  throw new MissingListingError(`no item "${ref.item}" in ${object.objectName}`)
 }
 
 export function matchesSelector(object: PublishedObject, selector: ObjectSelector): boolean {
@@ -481,7 +480,7 @@ export async function ensurePublished(
 
   if (selector.kind !== "id") {
     if (!waiting) {
-      throw new Error(
+      throw new MissingListingError(
         `no published object matching ${formatObjectSelector(selector)} — ${PUBLISH_HINT}`,
       )
     }
@@ -553,8 +552,8 @@ export async function resolveItem(
 
       return findItem(object, ref)
     } catch (error) {
-      // A closed connection will not have improved by the next look.
-      if (error instanceof ConnectionClosedError || attempt >= LOOKUP_RETRY_MS.length) {
+      // Retry only a missing listing. A viewer refusal or publish timeout is final.
+      if (!(error instanceof MissingListingError) || attempt >= LOOKUP_RETRY_MS.length) {
         throw error
       }
 

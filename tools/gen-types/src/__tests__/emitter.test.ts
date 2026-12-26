@@ -24,10 +24,6 @@ import type {
 
 const REFS_DIR = resolve(import.meta.dir, "../../../../refs/lsl-definitions")
 
-// ---------------------------------------------------------------------------
-// Unit tests for individual emitter functions
-// ---------------------------------------------------------------------------
-
 describe("emitBaseClass", () => {
   it("produces declare interface with readonly properties", () => {
     const bc: BaseClass = {
@@ -396,10 +392,6 @@ describe("emitModule", () => {
     expect(result).toMatchSnapshot()
   })
 })
-
-// ---------------------------------------------------------------------------
-// End-to-end test with real YAML
-// ---------------------------------------------------------------------------
 
 // parameter names track upstream YAML and get renamed occasionally, so
 // end-to-end assertions match any camelCase name against the expected types

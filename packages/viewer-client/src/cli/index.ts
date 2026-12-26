@@ -18,7 +18,7 @@ import { objectsCommand } from "./commands/objects.js"
 import { logsCommand } from "./commands/logs.js"
 import { pullCommand } from "./commands/pull.js"
 import { pushCommand } from "./commands/push.js"
-import { resetCommand, setRunningCommand } from "./commands/script.js"
+import { scriptCommand } from "./commands/script.js"
 import { syntaxCommand } from "./commands/syntax.js"
 import { publishOptions, withClient, withControl } from "./connect.js"
 import { createReporter } from "./output.js"
@@ -82,13 +82,9 @@ async function main(): Promise<number> {
       )
 
     case "reset":
-      return await withClient(global, reporter, (client) =>
-        resetCommand(client, command, reporter, publish),
-      )
-
     case "set-running":
       return await withClient(global, reporter, (client) =>
-        setRunningCommand(client, command, reporter, publish),
+        scriptCommand(client, command, reporter, publish),
       )
 
     case "syntax":

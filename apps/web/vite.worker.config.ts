@@ -17,10 +17,6 @@ const _require = createRequire(import.meta.url)
 const resolve = (p: string) => path.resolve(__dirname, p)
 const shim = (name: string) => resolve(`src/playground/worker/shims/${name}.ts`)
 
-// ---------------------------------------------------------------------------
-// Plugins (inlined from apps/web/vite.config.ts)
-// ---------------------------------------------------------------------------
-
 /**
  * Stub TSTL's file resolver module. It's a relative require("./resolve") from
  * transpiler.js so resolve.alias can't intercept it -- we need a resolveId hook.

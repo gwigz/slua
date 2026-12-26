@@ -149,6 +149,7 @@ describe("ruleset dict keys", () => {
   it("still accepts the flat list form", () => {
     const lua = transpile(`ll.HTTPRequest("https://example.com", [HTTP_METHOD, "POST"], "")`)
 
+    expect(lua).toContain("ll.HTTPRequest")
     expect(lua).toContain('{HTTP_METHOD, "POST"}')
   })
 })

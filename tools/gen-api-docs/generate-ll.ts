@@ -16,6 +16,7 @@ import { writeFileSync } from "node:fs"
 import { resolve, dirname } from "node:path"
 import { fileURLToPath } from "node:url"
 import { Project, type FunctionDeclaration } from "ts-morph"
+import { type ApiFunction, extractJsDoc, renderFunctionBody } from "./function-docs.js"
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 
@@ -24,13 +25,6 @@ const TYPES_FILE = resolve(ROOT, "packages/types/index.d.ts")
 const OUTPUT_FILE = resolve(ROOT, "apps/web/content/docs/slua/api/ll.mdx")
 
 const LSL_REF_BASE = "https://create.secondlife.com/script/lsl-reference/functions/ll"
-
-interface LLFunction {
-  name: string
-  signature: string
-  jsdoc: string
-  deprecated: string | null
-}
 
 function escapeMdx(s: string): string {
   return s.replace(/</g, "\\<").replace(/>/g, "\\>").replace(/\{/g, "\\{").replace(/\}/g, "\\}")
@@ -55,39 +49,8 @@ function buildSignature(fn: FunctionDeclaration): string {
   return `function ${name}${typeParamStr}(${params.join(", ")}): ${returnType}`
 }
 
-function extractJsDoc(fn: FunctionDeclaration): { description: string; deprecated: string | null } {
-  const jsDocs = fn.getJsDocs()
-
-  if (jsDocs.length === 0) {
-    return { description: "", deprecated: null }
-  }
-
-  let description = ""
-  let deprecated: string | null = null
-
-  for (const doc of jsDocs) {
-    // Extract @deprecated tag
-    for (const tag of doc.getTags()) {
-      if (tag.getTagName() === "deprecated") {
-        const comment = tag.getCommentText()?.trim()
-
-        deprecated = comment || "This function is deprecated."
-      }
-    }
-
-    // Extract description (non-tag text)
-    const comment = doc.getCommentText()?.trim()
-
-    if (comment) {
-      description = escapeMdx(comment)
-    }
-  }
-
-  return { description, deprecated }
-}
-
-function groupByLetter(fns: LLFunction[]): Map<string, LLFunction[]> {
-  const groups = new Map<string, LLFunction[]>()
+function groupByLetter(fns: ApiFunction[]): Map<string, ApiFunction[]> {
+  const groups = new Map<string, ApiFunction[]>()
 
   for (const fn of fns) {
     const letter = fn.name[0].toUpperCase()
@@ -106,7 +69,7 @@ function lslRefUrl(name: string): string {
   return `${LSL_REF_BASE}${name.toLowerCase()}`
 }
 
-function generateMdx(functions: LLFunction[]): string {
+function generateMdx(functions: ApiFunction[]): string {
   const grouped = groupByLetter(functions)
   const lines: string[] = []
 
@@ -141,25 +104,7 @@ function generateMdx(functions: LLFunction[]): string {
       lines.push(`\`ll.${fn.name}\` · [\`ll${fn.name}\`](${lslRefUrl(fn.name)})`)
       lines.push(``)
 
-      // Deprecated callout
-      if (fn.deprecated) {
-        lines.push(`<Callout type="warn" title="Deprecated">`)
-        lines.push(escapeMdx(fn.deprecated))
-        lines.push(`</Callout>`)
-        lines.push(``)
-      }
-
-      // Description
-      if (fn.jsdoc) {
-        lines.push(fn.jsdoc)
-        lines.push(``)
-      }
-
-      // Signature
-      lines.push("```ts")
-      lines.push(fn.signature)
-      lines.push("```")
-      lines.push(``)
+      lines.push(...renderFunctionBody(fn, escapeMdx))
     }
   }
 
@@ -181,12 +126,13 @@ if (!llNamespace) {
 
 const exportedFunctions = llNamespace.getFunctions().filter((fn) => fn.isExported())
 
-const functions: LLFunction[] = exportedFunctions.map((fn) => {
+const functions: ApiFunction[] = exportedFunctions.map((fn) => {
   const name = fn.getName()!
   const signature = buildSignature(fn)
-  const { description, deprecated } = extractJsDoc(fn)
 
-  return { name, signature, jsdoc: description, deprecated }
+  const { jsdoc, deprecated } = extractJsDoc(fn, escapeMdx, "last")
+
+  return { name, signature, jsdoc, deprecated }
 })
 
 const deprecatedCount = functions.filter((fn) => fn.deprecated).length

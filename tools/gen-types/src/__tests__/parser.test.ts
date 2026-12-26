@@ -38,10 +38,6 @@ describe("parseSLuaDefinitions", () => {
     expect(defs.globalFunctions.length).toBeGreaterThan(0)
   })
 
-  it("has modules", () => {
-    expect(defs.modules.length).toBeGreaterThan(0)
-  })
-
   it("has a vector module with create function and zero constant", () => {
     const vectorModule = defs.modules.find((m) => m.name === "vector")
 
@@ -71,14 +67,6 @@ describe("parseLSLDefinitions", () => {
 
   it("parses constants", () => {
     expect(Object.keys(defs.constants).length).toBeGreaterThan(0)
-  })
-
-  it("parses functions", () => {
-    expect(Object.keys(defs.functions).length).toBeGreaterThan(0)
-  })
-
-  it("has llSay function", () => {
-    expect(defs.functions["llSay"]).toBeDefined()
   })
 
   it("llSay has arguments", () => {

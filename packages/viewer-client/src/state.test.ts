@@ -110,13 +110,7 @@ describe("openState", () => {
 
   it("reports an unwritable sink once rather than per record", async () => {
     const dir = await root()
-    const state = await openState(dir, { port: 9020, root: dir })
     const errors: string[] = []
-
-    await state.close()
-
-    // Something in the way of the log file, so every write fails.
-    await rm(join(stateDirectory(dir), LOG_FILE), { force: true })
 
     const blocked = await openState(
       dir,

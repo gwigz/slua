@@ -3,13 +3,15 @@ import { ViewerClient } from "../client.js"
 import { ViewerUnavailableError } from "../protocol/errors.js"
 import type { Transport } from "../protocol/jsonrpc.js"
 import { type ConnectOptions, ViewerConnection } from "../protocol/peer.js"
-import { readSession, type SessionInfo } from "../state.js"
+import { readSession } from "../state.js"
 import { controlPath, socketTransport } from "./socket.js"
 
 const CONNECT_TIMEOUT_MS = 5_000
 
 export interface ControlStatus {
   connected: boolean
+  logPath?: string
+  viewer?: { port?: number; name?: string }
   watching: boolean
   pushing: boolean
   cursor: number
@@ -117,9 +119,4 @@ export async function attachControl(
   })
 
   return new ControlClient(connection)
-}
-
-/** The session recorded for a project, whether or not it is still running. */
-export async function sessionFor(root: string): Promise<SessionInfo | undefined> {
-  return await readSession(root)
 }

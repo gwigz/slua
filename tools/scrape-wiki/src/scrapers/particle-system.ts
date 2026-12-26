@@ -1,8 +1,7 @@
-import { load } from "cheerio"
 import {
   parseInlineParam,
   loadConstantValues,
-  fetchHtml,
+  fetchTable,
   cleanDescription,
 } from "../parse-params.js"
 import type { TypedListParamSet, TypedListRule } from "../types.js"
@@ -10,36 +9,17 @@ import type { TypedListParamSet, TypedListRule } from "../types.js"
 const WIKI_URL = "https://wiki.secondlife.com/wiki/LlParticleSystem"
 
 export async function scrapeParticleSystem(): Promise<TypedListParamSet[]> {
-  const html = await fetchHtml(WIKI_URL)
-  const $ = load(html)
-
+  const { $, table } = await fetchTable(
+    WIKI_URL,
+    ["PSYS_PART_FLAGS", "PSYS_SRC_PATTERN", "PSYS_SRC_MAX_AGE"],
+    "Could not find particle system rules table",
+  )
   const constants = loadConstantValues("PSYS_")
-
-  // Find the main rules table, contains PSYS_PART_FLAGS and PSYS_SRC_PATTERN
-  let rulesTable: ReturnType<typeof $> | null = null
-
-  $("table").each((_, table) => {
-    const text = $(table).text()
-
-    if (
-      text.includes("PSYS_PART_FLAGS") &&
-      text.includes("PSYS_SRC_PATTERN") &&
-      text.includes("PSYS_SRC_MAX_AGE")
-    ) {
-      rulesTable = $(table)
-
-      return false
-    }
-  })
-
-  if (!rulesTable) {
-    throw new Error("Could not find particle system rules table")
-  }
 
   const params: TypedListRule[] = []
   const seen = new Set<string>()
 
-  ;(rulesTable as ReturnType<typeof $>).find("tr").each((_, row) => {
+  table.find("tr").each((_, row) => {
     const cells = $(row).children("td")
 
     if (cells.length < 2) {

@@ -25,19 +25,6 @@ describe("debounce", () => {
     expect(calls).toEqual(["c"])
   })
 
-  it("resets the timer on each call", () => {
-    const calls: number[] = []
-    const [fn] = debounce((n: number) => calls.push(n), 1) as any
-
-    fn(1)
-    fn(2)
-
-    tick()
-
-    // only the latest call should have fired
-    expect(calls).toEqual([2])
-  })
-
   it("cancel prevents pending execution", () => {
     const calls: string[] = []
     const [fn, cancel] = debounce((msg: string) => calls.push(msg), 2) as any

@@ -117,34 +117,24 @@ export const beforeMount: BeforeMount = (monaco) => {
     rules: [
       // fallback
       { token: "", foreground: "dbd7ca" },
-      // comments
       { token: "comment", foreground: "758575" },
-      // strings
       { token: "string", foreground: "c98a7d" },
-      // numbers
       { token: "number", foreground: "4C9A91" },
       // keywords (if, else, for, return, etc.)
       { token: "keyword", foreground: "4d9375" },
       // storage keywords (let, const, var, function, class)
       { token: "keyword.declaration", foreground: "cb7676" },
-      // operators
       { token: "operator", foreground: "cb7676" },
-      // types
       { token: "type", foreground: "5DA994" },
       { token: "type.identifier", foreground: "5DA994" },
-      // identifiers / variables
       { token: "identifier", foreground: "bd976a" },
-      // delimiters / punctuation
       { token: "delimiter", foreground: "666666" },
       { token: "delimiter.bracket", foreground: "666666" },
       { token: "delimiter.parenthesis", foreground: "666666" },
       { token: "delimiter.square", foreground: "666666" },
       { token: "delimiter.angle", foreground: "666666" },
-      // tags
       { token: "tag", foreground: "4d9375" },
-      // regexp
       { token: "regexp", foreground: "c4704f" },
-      // constants
       { token: "constant", foreground: "c99076" },
 
       // -- Lua-specific tokens --

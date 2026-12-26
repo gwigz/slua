@@ -16,28 +16,33 @@ const SHIFT_OPS = new Set([
 ])
 
 /**
- * Recursively evaluate a bitwise expression tree where every leaf is a
- * numeric literal or a constant identifier with a numeric literal type.
- * Returns the computed unsigned-32-bit value, or `null` if any operand
- * is non-constant.
+ * Attempt to fold a bitwise expression tree to a single numeric value.
+ * Returns the value, or `null` if the expression contains non-constant operands.
+ *
+ * When a `checker` is provided, identifiers with numeric literal types
+ * (e.g. `declare const MASK: 256`) are resolved to their values.
+ *
+ * Callers must ensure the node actually involves a bitwise operation
+ * (the BinaryExpression and PrefixUnaryExpression visitors already
+ * check this before calling).
  */
-function evaluate(node: ts.Expression, checker: ts.TypeChecker | undefined): number | null {
+export function tryFoldBitwise(node: ts.Expression, checker?: ts.TypeChecker): number | null {
   // Unwrap parentheses and type assertions: (expr), expr as T, <T>expr
   if (ts.isParenthesizedExpression(node)) {
-    return evaluate(node.expression, checker)
+    return tryFoldBitwise(node.expression, checker)
   }
 
   if (ts.isAsExpression(node)) {
-    return evaluate(node.expression, checker)
+    return tryFoldBitwise(node.expression, checker)
   }
 
   if (ts.isTypeAssertionExpression(node)) {
-    return evaluate(node.expression, checker)
+    return tryFoldBitwise(node.expression, checker)
   }
 
   // TS 5.x satisfies expression
   if (ts.isSatisfiesExpression?.(node)) {
-    return evaluate((node as any).expression, checker)
+    return tryFoldBitwise((node as any).expression, checker)
   }
 
   // Numeric literal
@@ -59,13 +64,13 @@ function evaluate(node: ts.Expression, checker: ts.TypeChecker | undefined): num
   // Unary prefix: ~ and - (for negative literals)
   if (ts.isPrefixUnaryExpression(node)) {
     if (node.operator === ts.SyntaxKind.TildeToken) {
-      const val = evaluate(node.operand, checker)
+      const val = tryFoldBitwise(node.operand, checker)
 
       return val === null ? null : ~val >>> 0
     }
 
     if (node.operator === ts.SyntaxKind.MinusToken) {
-      const val = evaluate(node.operand, checker)
+      const val = tryFoldBitwise(node.operand, checker)
 
       return val === null ? null : -val
     }
@@ -81,13 +86,13 @@ function evaluate(node: ts.Expression, checker: ts.TypeChecker | undefined): num
       return null
     }
 
-    const left = evaluate(node.left, checker)
+    const left = tryFoldBitwise(node.left, checker)
 
     if (left === null) {
       return null
     }
 
-    const right = evaluate(node.right, checker)
+    const right = tryFoldBitwise(node.right, checker)
 
     if (right === null) {
       return null
@@ -105,19 +110,4 @@ function evaluate(node: ts.Expression, checker: ts.TypeChecker | undefined): num
   }
 
   return null
-}
-
-/**
- * Attempt to fold a bitwise expression tree to a single numeric value.
- * Returns the value, or `null` if the expression contains non-constant operands.
- *
- * When a `checker` is provided, identifiers with numeric literal types
- * (e.g. `declare const MASK: 256`) are resolved to their values.
- *
- * Callers must ensure the node actually involves a bitwise operation
- * (the BinaryExpression and PrefixUnaryExpression visitors already
- * check this before calling).
- */
-export function tryFoldBitwise(node: ts.Expression, checker?: ts.TypeChecker): number | null {
-  return evaluate(node, checker)
 }

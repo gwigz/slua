@@ -1,34 +1,19 @@
-import { load } from "cheerio"
-import { loadConstantValues, fetchHtml, cleanDescription } from "../parse-params.js"
+import { loadConstantValues, fetchTable, cleanDescription } from "../parse-params.js"
 import type { TypedListParamSet, TypedListRule } from "../types.js"
 
 const WIKI_URL = "https://wiki.secondlife.com/wiki/LlCreateCharacter"
 
 export async function scrapeCharacter(): Promise<TypedListParamSet[]> {
-  const html = await fetchHtml(WIKI_URL)
-  const $ = load(html)
-
+  const { $, table } = await fetchTable(
+    WIKI_URL,
+    ["CHARACTER_DESIRED_SPEED", "CHARACTER_RADIUS"],
+    "Could not find character options table",
+  )
   const constants = loadConstantValues("CHARACTER_")
-
-  let table: ReturnType<typeof $> | null = null
-
-  $("table").each((_, t) => {
-    const text = $(t).text()
-
-    if (text.includes("CHARACTER_DESIRED_SPEED") && text.includes("CHARACTER_RADIUS")) {
-      table = $(t)
-
-      return false
-    }
-  })
-
-  if (!table) {
-    throw new Error("Could not find character options table")
-  }
 
   const params: TypedListRule[] = []
 
-  ;(table as ReturnType<typeof $>).find("tr").each((_, row) => {
+  table.find("tr").each((_, row) => {
     const cells = $(row).children("td")
 
     if (cells.length < 3) {

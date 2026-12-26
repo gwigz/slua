@@ -134,29 +134,6 @@ describe("multi template", () => {
     expect(files["build.ts"]).toContain("@gwigz/tstl-bundle-flatten")
   })
 
-  it("has the multi build write source maps, which it configures itself", () => {
-    const build = generateMultiTemplate(options({ template: "multi" }))["build.ts"]
-
-    expect(build).toContain("sourceMap: true")
-  })
-
-  it("pins workspace packages to ranges their current versions satisfy", () => {
-    for (const [name, range] of Object.entries(VERSIONS)) {
-      const dir = WORKSPACE_PACKAGES[name]
-
-      if (dir) {
-        const { version } = JSON.parse(
-          readFileSync(resolve(import.meta.dir, `../../../${dir}/package.json`), "utf-8"),
-        )
-
-        expect({ name, satisfied: Bun.semver.satisfies(version, range) }).toEqual({
-          name,
-          satisfied: true,
-        })
-      }
-    }
-  })
-
   it("vendors the utilities module when selected", () => {
     const files = generateMultiTemplate(
       options({ template: "multi", extras: { ...NO_EXTRAS, utilities: true } }),

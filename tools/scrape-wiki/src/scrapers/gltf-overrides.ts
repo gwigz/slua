@@ -1,35 +1,18 @@
-import { load } from "cheerio"
-import { fetchHtml, cleanDescription } from "../parse-params.js"
+import { fetchTable, cleanDescription } from "../parse-params.js"
 import type { TypedListParamSet, TypedListRule } from "../types.js"
 
 const WIKI_URL = "https://wiki.secondlife.com/wiki/LlSetLinkGLTFOverrides"
 
 export async function scrapeGltfOverrides(): Promise<TypedListParamSet[]> {
-  const html = await fetchHtml(WIKI_URL)
-  const $ = load(html)
-
-  let table: ReturnType<typeof $> | null = null
-
-  $("table").each((_, t) => {
-    const text = $(t).text()
-
-    if (
-      text.includes("OVERRIDE_GLTF_BASE_COLOR_FACTOR") &&
-      text.includes("OVERRIDE_GLTF_EMISSIVE_FACTOR")
-    ) {
-      table = $(t)
-
-      return false
-    }
-  })
-
-  if (!table) {
-    throw new Error("Could not find GLTF overrides table")
-  }
+  const { $, table } = await fetchTable(
+    WIKI_URL,
+    ["OVERRIDE_GLTF_BASE_COLOR_FACTOR", "OVERRIDE_GLTF_EMISSIVE_FACTOR"],
+    "Could not find GLTF overrides table",
+  )
 
   const params: TypedListRule[] = []
 
-  ;(table as ReturnType<typeof $>).find("tr").each((_, row) => {
+  table.find("tr").each((_, row) => {
     const cells = $(row).children("td")
 
     if (cells.length < 3) {

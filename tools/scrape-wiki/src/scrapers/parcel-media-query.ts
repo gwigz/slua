@@ -1,4 +1,4 @@
-import { fetchHtml, parseInlineParam, cleanDescription } from "../parse-params.js"
+import { fetchTable, parseInlineParam, cleanDescription } from "../parse-params.js"
 import type { TypedListArg, TypedListParamSet, TypedListRule } from "../types.js"
 
 /**
@@ -7,32 +7,15 @@ import type { TypedListArg, TypedListParamSet, TypedListRule } from "../types.js
  * Table format: value | CONSTANT_NAME | type name | description
  */
 export async function scrapeParcelMediaQuery(): Promise<TypedListParamSet[]> {
-  const { load } = await import("cheerio")
-  const html = await fetchHtml("https://wiki.secondlife.com/wiki/LlParcelMediaQuery")
-  const $ = load(html)
-
-  let table: ReturnType<typeof $> | null = null
-
-  $("table").each((_, t) => {
-    const text = $(t).text()
-
-    if (
-      text.includes("PARCEL_MEDIA_COMMAND_TEXTURE") &&
-      text.includes("PARCEL_MEDIA_COMMAND_URL")
-    ) {
-      table = $(t)
-
-      return false
-    }
-  })
-
-  if (!table) {
-    throw new Error("Could not find parcel media query table on wiki page")
-  }
+  const { $, table } = await fetchTable(
+    "https://wiki.secondlife.com/wiki/LlParcelMediaQuery",
+    ["PARCEL_MEDIA_COMMAND_TEXTURE", "PARCEL_MEDIA_COMMAND_URL"],
+    "Could not find parcel media query table on wiki page",
+  )
 
   const params: TypedListRule[] = []
 
-  ;(table as ReturnType<typeof $>).find("tr").each((_, row) => {
+  table.find("tr").each((_, row) => {
     const cells = $(row).children("td")
 
     if (cells.length < 3) {

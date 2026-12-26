@@ -23,13 +23,9 @@ interface BuilderChain {
   entries: ChainEntry[]
 }
 
-/**
- * Attempt to match an expression as a builder chain.
- * Walks from the outermost call inward to find the root.
- */
-export function matchBuilderChain(node: ts.CallExpression): BuilderChain | null {
+function readChain(expression: ts.Expression) {
   const entries: ChainEntry[] = []
-  let current: ts.Expression = node
+  let current = expression
 
   // Walk inside-out: outermost call first, peel layers
   while (ts.isCallExpression(current) && ts.isPropertyAccessExpression(current.expression)) {
@@ -48,6 +44,16 @@ export function matchBuilderChain(node: ts.CallExpression): BuilderChain | null 
     entries.unshift({ methodName, args, callback })
     current = current.expression.expression
   }
+
+  return { current, entries }
+}
+
+/**
+ * Attempt to match an expression as a builder chain.
+ * Walks from the outermost call inward to find the root.
+ */
+export function matchBuilderChain(node: ts.CallExpression): BuilderChain | null {
+  const { current, entries } = readChain(node)
 
   // `current` should now be the root call: setPrimParams(LINK_THIS)
   if (!ts.isCallExpression(current) || !ts.isIdentifier(current.expression)) {
@@ -81,13 +87,10 @@ export function emitBuilderChain(
 ): tstl.Statement {
   const { rootCall, rootDef, setDef, entries } = chain
 
-  // Transform root call args
   const rootArgs = rootCall.arguments.map((a) => context.transformExpression(a))
 
-  // Build the flat list elements
   const listElements = flattenEntries(entries, setDef, context)
 
-  // Build the ll.FunctionName call
   const llCall = tstl.createCallExpression(
     tstl.createTableIndexExpression(
       tstl.createIdentifier("ll"),
@@ -205,29 +208,9 @@ function extractCallbackChain(cb: ts.ArrowFunction | ts.FunctionExpression): Cha
     return null
   }
 
-  const paramText = paramName.text
+  const { current, entries } = readChain(expr)
 
-  const entries: ChainEntry[] = []
-  let current: ts.Expression = expr
-
-  while (ts.isCallExpression(current) && ts.isPropertyAccessExpression(current.expression)) {
-    const methodName = current.expression.name.text
-    const args = [...current.arguments]
-
-    let callback: ts.ArrowFunction | ts.FunctionExpression | undefined
-    const lastArg = args[args.length - 1]
-
-    if (lastArg && (ts.isArrowFunction(lastArg) || ts.isFunctionExpression(lastArg))) {
-      callback = lastArg
-      args.pop()
-    }
-
-    entries.unshift({ methodName, args, callback })
-    current = current.expression.expression
-  }
-
-  // current should be the parameter identifier
-  if (!ts.isIdentifier(current) || current.text !== paramText) {
+  if (!ts.isIdentifier(current) || current.text !== paramName.text) {
     return null
   }
 

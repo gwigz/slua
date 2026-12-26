@@ -1,4 +1,4 @@
-import { fetchHtml, parseInlineParam, cleanDescription } from "../parse-params.js"
+import { fetchTable, parseInlineParam, cleanDescription } from "../parse-params.js"
 import type { TypedListArg, TypedListParamSet } from "../types.js"
 
 /**
@@ -21,33 +21,15 @@ const returnOverrides: Record<string, TypedListArg[]> = {
  * Table format: [ CONSTANT_NAME ] | value | [ type name ] description
  */
 export async function scrapeMediaParams(): Promise<TypedListParamSet[]> {
-  const { load } = await import("cheerio")
-  const html = await fetchHtml("https://wiki.secondlife.com/wiki/LlGetPrimMediaParams")
-  const $ = load(html)
-
-  let table: ReturnType<typeof $> | null = null
-
-  $("table").each((_, t) => {
-    const text = $(t).text()
-
-    if (
-      text.includes("PRIM_MEDIA_CURRENT_URL") &&
-      text.includes("PRIM_MEDIA_HOME_URL") &&
-      text.includes("PRIM_MEDIA_CONTROLS")
-    ) {
-      table = $(t)
-
-      return false
-    }
-  })
-
-  if (!table) {
-    throw new Error("Could not find media params table on wiki page")
-  }
+  const { $, table } = await fetchTable(
+    "https://wiki.secondlife.com/wiki/LlGetPrimMediaParams",
+    ["PRIM_MEDIA_CURRENT_URL", "PRIM_MEDIA_HOME_URL", "PRIM_MEDIA_CONTROLS"],
+    "Could not find media params table on wiki page",
+  )
 
   const params: { name: string; value: number; args: never[]; returns: TypedListArg[] }[] = []
 
-  ;(table as ReturnType<typeof $>).find("tr").each((_, row) => {
+  table.find("tr").each((_, row) => {
     const cells = $(row).children("td")
 
     if (cells.length < 3) {

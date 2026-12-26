@@ -1,5 +1,11 @@
 # @gwigz/slua-modules
 
+## 0.7.2
+
+### Patch Changes
+
+- [#222](https://github.com/gwigz/slua/pull/222) [`875ac74`](https://github.com/gwigz/slua/commit/875ac7433e60917acbbb2b6bda02b2b50bc1ed63) Thanks [@gwigz](https://github.com/gwigz)! - Share response handling for `kvCreate`, `kvUpdate` and `kvDelete` so scripts using all three emit less Lua.
+
 ## 0.7.1
 
 ### Patch Changes

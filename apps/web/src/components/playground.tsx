@@ -133,6 +133,7 @@ export default function Playground() {
   const [initialCode] = useState(
     () => shared?.code ?? localStorage.getItem(STORAGE_KEY) ?? DEFAULT_CODE,
   )
+  const [draft, setDraft] = useState(initialCode)
   const [optimize, setOptimize] = useState<OptimizeFlags>(() =>
     shared?.optimize ? { ...DEFAULT_OPTIMIZE, ...shared.optimize } : loadOptimize(),
   )
@@ -236,8 +237,7 @@ export default function Playground() {
   }
 
   async function handleShare() {
-    const code = editorRef.current?.getValue() ?? initialCode
-    const hash = encodeShared({ code, optimize })
+    const hash = encodeShared({ code: draft, optimize })
     const url = `${window.location.origin}${window.location.pathname}${hash}`
 
     window.history.replaceState(null, "", url)
@@ -254,6 +254,7 @@ export default function Playground() {
   function handleChange(value: string | undefined) {
     const code = value ?? ""
 
+    setDraft(code)
     localStorage.setItem(STORAGE_KEY, code)
     clearShareHash()
 
@@ -270,6 +271,7 @@ export default function Playground() {
   }
 
   function handleReset() {
+    setDraft(DEFAULT_CODE)
     localStorage.removeItem(STORAGE_KEY)
 
     if (editorRef.current) {
@@ -460,7 +462,7 @@ export default function Playground() {
             <div className="flex-1 min-h-0">
               <Editor
                 defaultLanguage="typescript"
-                defaultValue={initialCode}
+                defaultValue={draft}
                 theme={monacoTheme}
                 beforeMount={monacoBeforeMount}
                 onMount={handleMount}
@@ -511,7 +513,7 @@ export default function Playground() {
             >
               <Editor
                 defaultLanguage="typescript"
-                defaultValue={initialCode}
+                defaultValue={draft}
                 theme={monacoTheme}
                 beforeMount={monacoBeforeMount}
                 onMount={handleMount}

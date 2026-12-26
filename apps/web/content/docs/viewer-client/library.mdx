@@ -42,6 +42,10 @@ try {
     vm: "luau",
   })
 
+  if (!result.success) {
+    throw new Error(result.message ?? "Script save failed")
+  }
+
   if (result.compiled === false) {
     console.error(diagnosticsFrom(result, "luau"))
   }
@@ -106,17 +110,20 @@ viewer's published inventory goes briefly stale right after a save.
 
 ## Target resolution
 
-Target resolution is exported too:
+Run this example from the project root. Supply the destination object and item
+in the `main` target of `slua.json` or in a [source header](/docs/viewer-client/targets).
 
 ```ts
 import { loadConfig, readHeaderTagsFor, resolveTarget } from "@gwigz/slua-viewer-client"
 
 const config = await loadConfig()
+const file = "dist/main.slua"
 
 const target = resolveTarget({
   name: "main",
   config: config?.targets.main,
-  header: await readHeaderTagsFor("dist/main.slua"),
+  cli: { file },
+  header: await readHeaderTagsFor(file),
   configRoot: config?.root,
 })
 ```

@@ -17,7 +17,7 @@
 
 import { NOTECARD_NAME, config } from "./constants"
 import { loadConfig, onConfigChanged } from "@gwigz/slua-modules/config"
-import { commandChannel, sign } from "../shared"
+import { commandChannel, sign, verify } from "../shared"
 
 // Pool state
 
@@ -25,6 +25,10 @@ const poolSize = tonumber(ll.GetEnv("agent_limit"))!
 
 /** Avatar string key -> listener UUID */
 const assignedListeners: Record<string, UUID | undefined> = {}
+
+/** A rezzed listener may still be reading its settings notecard. */
+let pendingListeners: UUID[] = []
+let privateHandle: number | undefined
 
 /** Unassigned listener UUIDs */
 let freeListeners: UUID[] = []
@@ -70,7 +74,32 @@ function rezBatched(count: number) {
 // Track rezzed listeners
 
 LLEvents.on("object_rez", (rezzedId) => {
-  freeListeners.push(rezzedId)
+  pendingListeners.push(rezzedId)
+  probeListener(rezzedId)
+})
+
+function probeListener(listener: UUID) {
+  ll.RegionSayTo(
+    listener,
+    config.PRIVATE_CHANNEL,
+    sign("PING", config.SIGN_NONCE, config.SIGN_WINDOW),
+  )
+}
+
+LLEvents.on("listen", (channel, _name, id, text) => {
+  if (channel !== config.PRIVATE_CHANNEL || pendingListeners.length === 0) {
+    return
+  }
+
+  const index = pendingListeners.indexOf(id)
+
+  if (index === -1 || verify(text, config.SIGN_NONCE, config.SIGN_WINDOW) !== "READY") {
+    return
+  }
+
+  pendingListeners[index] = pendingListeners[pendingListeners.length - 1]
+  pendingListeners.pop()
+  freeListeners.push(id)
 })
 
 // Linkset data -- shared with sender script to route messages without KV lookups.
@@ -89,6 +118,10 @@ function clearAssignment(avatarKey: string, listener: UUID) {
 // Avatar polling
 
 function pollAgents() {
+  for (const listener of pendingListeners) {
+    probeListener(listener)
+  }
+
   const agents = ll.GetAgentList(AGENT_LIST_REGION, [])
 
   // Detect departures
@@ -132,7 +165,9 @@ function pollAgents() {
 
 function assignListener(avatar: UUID) {
   if (freeListeners.length === 0) {
-    ll.Say(DEBUG_CHANNEL, "Pool exhausted, no listener for " + ll.Key2Name(avatar))
+    if (pendingListeners.length === 0) {
+      ll.Say(DEBUG_CHANNEL, "Pool exhausted, no listener for " + ll.Key2Name(avatar))
+    }
 
     return
   }
@@ -165,32 +200,29 @@ function assignListener(avatar: UUID) {
 function verifyListeners() {
   let rezCount = 0
 
-  // Check free pool
-  const remaining: UUID[] = []
-
-  for (const listener of freeListeners) {
+  function stillPresent(listener: UUID) {
     const [pos] = ll.GetObjectDetails(listener, [OBJECT_POS])
 
-    if (pos) {
-      remaining.push(listener)
-    } else {
+    if (!pos) {
       rezCount++
+
+      return false
     }
+
+    return true
   }
 
-  freeListeners = remaining
+  pendingListeners = pendingListeners.filter(stillPresent)
+  freeListeners = freeListeners.filter(stillPresent)
 
   // Check assigned listeners
   for (const key in assignedListeners) {
     const listener = assignedListeners[key]!
 
-    const [listenerPos] = ll.GetObjectDetails(listener, [OBJECT_POS])
-
-    if (!listenerPos) {
+    if (!stillPresent(listener)) {
       clearAssignment(key, listener)
 
       assignedListeners[key] = undefined
-      rezCount++
     }
   }
 
@@ -204,7 +236,7 @@ function verifyListeners() {
 // Dynamic pool sizing
 
 function ensureBuffer() {
-  const needed = config.POOL_BUFFER - freeListeners.length
+  const needed = config.POOL_BUFFER - freeListeners.length - pendingListeners.length
 
   if (needed > 0) {
     const room = poolSize - totalListeners()
@@ -241,13 +273,13 @@ function assignedCount() {
 }
 
 function totalListeners() {
-  return assignedCount() + freeListeners.length
+  return assignedCount() + freeListeners.length + pendingListeners.length
 }
 
 function updateDiagnostics() {
   const assigned = assignedCount()
   const free = freeListeners.length
-  const total = assigned + free
+  const total = assigned + free + pendingListeners.length
   const text = `Sim-Wide Chat\n—\nPool: ${total}/${poolSize}\nAssigned: ${assigned} ⋅ Free: ${free}`
   const color = free === 0 ? new Vector(1, 0.3, 0.3) : new Vector(0.5, 1, 0.5)
 
@@ -276,6 +308,13 @@ function startPool() {
   }
 
   freeListeners = []
+  pendingListeners = []
+
+  if (privateHandle !== undefined) {
+    ll.ListenRemove(privateHandle)
+  }
+
+  privateHandle = ll.Listen(config.PRIVATE_CHANNEL, "", NULL_KEY, "")
 
   const initialPool = config.POOL_BUFFER
 
@@ -289,7 +328,7 @@ function startPool() {
 
   // Wait for initial listeners to register via object_rez before starting
   function rezCheck() {
-    if (freeListeners.length < initialPool) {
+    if (pendingListeners.length + freeListeners.length < initialPool) {
       return
     }
 

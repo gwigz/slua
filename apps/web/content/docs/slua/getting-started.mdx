@@ -139,17 +139,22 @@ bunx tstl --watch
 deno run --allow-read --allow-write npm:typescript-to-lua --watch
 ```
 
-Scaffolded projects wire this up as the `dev` script: `npm run dev`,
-`pnpm dev`, or `bun run dev`.
+In scaffolded projects, use `npm run build:watch`, `pnpm build:watch`, or
+`bun run build:watch` to compile on changes. The `dev` script also connects
+to the viewer and can push changed targets.
 
 ## Deploy
 
-To get the compiled output in-world without copy-pasting it into the viewer,
-push it in-world over the viewer's external editor connection:
+Enable external editing in the viewer and [publish the target object](/docs/viewer-client/cli#publishing-an-object).
+For either scaffold, replace `MyObject/Main` with the published object name
+and the name of an existing script in its inventory. This replaces the script's
+contents and restarts it.
 
 ```bash
-bun run build && bunx @gwigz/slua-viewer-client push dist/main.slua
+bun run build && bunx @gwigz/slua-viewer-client push dist/new-script.slua MyObject/Main
 ```
 
-Compile errors come back pointing at your TypeScript source. See
-[@gwigz/slua-viewer-client](/docs/viewer-client).
+For the manual setup, compile a root-level `main.ts` with `bunx tstl` and push
+`out/main.slua` instead. To map compile errors back to TypeScript, set
+`"sourceMap": true` in `compilerOptions` before compiling and keep the map
+beside the script. Both scaffolds enable source maps by default.

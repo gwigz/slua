@@ -34,9 +34,9 @@ spawn(() => {
 ## Compile-time flags
 
 Each wrapper category is gated by a compile-time flag set via the `define`
-option on `@gwigz/slua-tstl-plugin` in your tsconfig. When a flag is `false`
-(or omitted), the wrapper code is stripped from the Lua output via dead code
-elimination.
+option on `@gwigz/slua-tstl-plugin` in your tsconfig. Set a category's flag
+to `false` to strip its wrappers. Omitting the flag leaves the tagged
+declarations in place.
 
 ```jsonc title="tsconfig.json"
 {
@@ -47,7 +47,7 @@ elimination.
         "define": {
           "YIELD_DATASERVER_AGENT": true,
           "YIELD_HTTP": true,
-          // omitted flags default to false, code is stripped
+          "YIELD_SENSOR": false,
         },
       },
     ],
@@ -147,6 +147,8 @@ spawn(() => {
 
 ### sensor
 
+Enable `YIELD_SENSOR` for this example.
+
 ```ts
 spawn(() => {
   const [ok, detected] = sensor("", NULL_KEY, AGENT, 20.0, PI, 10)
@@ -154,7 +156,7 @@ spawn(() => {
   if (ok) {
     if (detected) {
       for (const d of detected) {
-        ll.Say(0, `Found: ${d.name}`)
+        ll.Say(0, `Found: ${d.getName()}`)
       }
     } else {
       ll.Say(0, "Nobody nearby.")

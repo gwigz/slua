@@ -160,6 +160,12 @@ function parseArgs(
       continue
     }
 
+    // TSTL puts each complete argument on its own line with a separating comma.
+    // Leave multiline expressions intact when we cannot identify their boundaries.
+    if (/^\s/.test(content) || (i + 1 < endIdx && !/,\s*$/.test(content))) {
+      return null
+    }
+
     args.push({ type: "simple", text: content.replace(/,\s*$/, ""), bodyLines: [] })
 
     i++

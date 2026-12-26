@@ -251,32 +251,33 @@ broadcast back down.
 
 ## Options
 
-| Flag                         | Applies to     | Meaning                                               |
-| ---------------------------- | -------------- | ----------------------------------------------------- |
-| `--object <id\|name>`        | most           | Target object, same grammar as the object segment     |
-| `--item <id\|name>`          | most           | Target inventory item                                 |
-| `--link <id\|name>`          | most           | Child prim within the linkset                         |
-| `--vm <vm>`                  | `push`         | Compile target: `luau`, `mono`, `lsl2`                |
-| `--target <name>`            | `push`         | Deploy a named target from `slua.json`                |
-| `--all`                      | `push`         | Deploy every target in `slua.json`                    |
-| `--save-back`                | `push`         | Derez back into the source prim after a good compile  |
-| `--file <path>`              | `push`, `link` | File to push, or to record when linking               |
-| `--key <key>`                | `link`         | Description key to pair on, default `slua:<name>`     |
-| `-f`, `--follow`             | `logs`         | Keep streaming, reconnecting if the viewer restarts   |
-| `--targets`                  | `logs`         | Only output from items your `slua.json` targets       |
-| `--tail [duration]`          | `push`         | Keep listening after the push, `5s`, or until ctrl-c  |
-| `--no-tail`                  | `push`         | Push without waiting for output at all                |
-| `--watch`/`--no-watch`       | `connect`      | Push when a target's output changes, on by default    |
-| `--debounce <ms>`            | `connect`      | How long a target must be quiet first, default `3000` |
-| `--edge <edge>`              | `connect`      | `trailing` (default) or `leading`                     |
-| `--exec <command>`           | `connect`      | Run a build alongside the session                     |
-| `--since <cursor\|duration>` | `logs`, `wait` | Output after a cursor, or from the last `5m`          |
-| `--for <duration>`           | `wait`         | How long to block, default `30s`                      |
-| `--direct`                   | all            | Talk to the viewer even with a session running        |
-| `--wait`                     | most           | Hold the viewer connection open until it publishes    |
-| `--port <port>`              | all            | Viewer websocket port, default `9020`                 |
-| `--timeout <ms>`             | all            | Request timeout                                       |
-| `--json`                     | all            | Machine-readable output on stdout                     |
+| Flag                   | Applies to     | Meaning                                               |
+| ---------------------- | -------------- | ----------------------------------------------------- |
+| `--object <id\|name>`  | most           | Target object, same grammar as the object segment     |
+| `--item <id\|name>`    | most           | Target inventory item                                 |
+| `--link <id\|name>`    | most           | Child prim within the linkset                         |
+| `--vm <vm>`            | `push`         | Compile target: `luau`, `mono`, `lsl2`                |
+| `--target <name>`      | `push`         | Deploy a named target from `slua.json`                |
+| `--all`                | `push`         | Deploy every target in `slua.json`                    |
+| `--save-back`          | `push`         | Derez back into the source prim after a good compile  |
+| `--file <path>`        | `push`, `link` | File to push, or to record when linking               |
+| `--key <key>`          | `link`         | Description key to pair on, default `slua:<name>`     |
+| `-f`, `--follow`       | `logs`         | Keep streaming, reconnecting if the viewer restarts   |
+| `--targets`            | `logs`         | Only output from items your `slua.json` targets       |
+| `--tail [duration]`    | `push`         | Keep listening after the push, `5s`, or until ctrl-c  |
+| `--no-tail`            | `push`         | Push without waiting for output at all                |
+| `--watch`/`--no-watch` | `connect`      | Push when a target's output changes, on by default    |
+| `--debounce <ms>`      | `connect`      | How long a target must be quiet first, default `3000` |
+| `--edge <edge>`        | `connect`      | `trailing` (default) or `leading`                     |
+| `--exec <command>`     | `connect`      | Run a build alongside the session                     |
+| `--since <cursor>`     | `logs`, `wait` | Start after the given cursor                          |
+| `--since <duration>`   | `logs`         | Show recent output, for example the last `5m`         |
+| `--for <duration>`     | `wait`         | How long to block, default `30s`                      |
+| `--direct`             | all            | Talk to the viewer even with a session running        |
+| `--wait`               | most           | Hold the viewer connection open until it publishes    |
+| `--port <port>`        | all            | Viewer websocket port, default `9020`                 |
+| `--timeout <ms>`       | all            | Request timeout                                       |
+| `--json`               | all            | Machine-readable output on stdout                     |
 
 ## Compile errors
 

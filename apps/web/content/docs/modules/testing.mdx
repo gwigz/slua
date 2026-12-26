@@ -9,8 +9,9 @@ description: Mock utilities for unit testing SLua modules
 </Callout>
 
 The `testing` module mocks `ll`, `LLEvents`, `LLTimers`, `coroutine`,
-`Vector`, `Quaternion`, `UUID`, and every SLua constant, so you can unit-test
-modules in Bun, Vitest, or Jest without a Second Life runtime.
+`Vector`, `Quaternion`, `UUID`, and a subset of SLua constants such as `NULL_KEY`,
+`DEBUG_CHANNEL` and `CHANGED_INVENTORY`. Supply any other constants your tests
+use, such as `AGENT` or `PI`.
 
 <Callout type="info">
   This module is for test environments only. It does not compile to Lua, so never import it from a
@@ -66,7 +67,7 @@ Chat functions (`Say`, `Whisper`, `Shout`, `OwnerSay`, `RegionSay`,
 const avatarKey = "fc4d0b7a-6a5c-4b6b-8143-c724f820c12e"
 
 ll.Say(0, "hello")
-ll.RegionSayTo(avatarKey, 0, "psst")
+ll.RegionSayTo(new UUID(avatarKey), 0, "psst")
 
 expect(chatMessages()).toEqual([
   { func: "Say", channel: 0, text: "hello" },

@@ -30,8 +30,9 @@ keys directly, with no type coercion.
 ## Formats
 
 Both parsers are gated by compile-time flags set via the `define` option on
-`@gwigz/slua-tstl-plugin`. When a flag is `false` (or omitted), the parser code
-is stripped from the Lua output.
+`@gwigz/slua-tstl-plugin`. Set each flag explicitly. Use `true` to enable a
+parser or `false` to strip it. Omitting a flag can leave a runtime check and
+parser code in the Lua output.
 
 | Flag                   | Format          | Description                                  |
 | ---------------------- | --------------- | -------------------------------------------- |
@@ -101,9 +102,8 @@ loadConfig("settings.yml", { config }, (ok, error) => {
 })
 ```
 
-The callback receives `ok` (whether the notecard was read successfully) and an
-optional `error` string. On timeout, `ok` is `false` and `error` is `"timeout"`.
-When loading fails, the config object retains its default values.
+If the initial load fails, the config object retains its default values.
+Check `ok` before using the settings.
 
 Using lljson (requires `CONFIG_LLJSON_PARSER: true`):
 
@@ -135,11 +135,10 @@ loadConfig("config.json", { config, type: "lljson" }, (ok) => {
 
 ### `ConfigCallback`
 
-<auto-type-table name="ConfigCallback" type="
-export interface ConfigCallback {
-  /** Whether the notecard was read successfully. `false` if the read timed out. */
-  ok: boolean
-  /** Error message when `ok` is `false` (e.g. `'timeout'`). */
-  error?: string
-}
-" />
+```ts
+type ConfigCallback = (ok: boolean, error?: string) => void
+```
+
+The callback receives `true` on success. On failure it receives `false` followed
+by `"timeout"` if the read timed out or `"invalid notecard"` if the lljson
+content could not be decoded into an object.

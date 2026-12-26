@@ -2005,6 +2005,32 @@ describe("optimize: shortenTemps", () => {
   const transpileShortenTemps = (code: string) =>
     transpileWithOptimize(code, { shortenTemps: true })
 
+  it("preserves a user local across destructuring", () => {
+    const lua = transpileShortenTemps(`
+      declare function getObj(): { z: number, x: number }
+      function probe() {
+        const _r0 = 8
+        const { z, x } = getObj()
+        print(_r0, z, x)
+      }
+    `)
+
+    expect(lua).toContain("local _r1 = getObj(")
+    expect(lua).toContain("local z, x = _r1.z, _r1.x")
+  })
+
+  it("keeps a computed key after the declaration it reads", () => {
+    const lua = transpileShortenTemps(`
+      declare function getObj(): Record<string, string>
+      function probe() {
+        const { x: a, [a]: b } = getObj()
+        return b
+      }
+    `)
+
+    expect(lua).toMatch(/local a = _r0\.x\s+local b = _r0\[a\]/)
+  })
+
   it("shortens destructured return temp names", () => {
     const lua = transpileShortenTemps(
       "declare function fn(): { a: number, b: number };\nconst { a, b } = fn()",

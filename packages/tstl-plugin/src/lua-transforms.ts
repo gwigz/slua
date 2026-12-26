@@ -472,15 +472,26 @@ export function simplifyNegatedInequality(file: lua.File): boolean {
  */
 export function shortenTempNames(file: lua.File): boolean {
   const seen = new Map<string, string>()
-  let counter = 0
+  const reserved = new Set<string>()
   const tempRe = /^____\w+_\d+$/
 
-  // Pass 1: collect unique temp names in order of first occurrence
   walkIdentifiers(file, (id) => {
-    if (tempRe.test(id.text) && !seen.has(id.text)) {
-      seen.set(id.text, `_r${counter++}`)
+    if (tempRe.test(id.text)) {
+      seen.set(id.text, "")
+    } else if (/^_r\d+$/.test(id.text)) {
+      reserved.add(id.text)
     }
   })
+
+  let counter = 0
+
+  for (const name of seen.keys()) {
+    while (reserved.has(`_r${counter}`)) {
+      counter++
+    }
+
+    seen.set(name, `_r${counter++}`)
+  }
 
   if (seen.size === 0) {
     return false
@@ -545,7 +556,10 @@ export function collapseFieldAccesses(file: lua.File): boolean {
           next.right.length === 1 &&
           lua.isTableIndexExpression(next.right[0]) &&
           lua.isIdentifier(next.right[0].table) &&
-          next.right[0].table.text === baseName
+          next.right[0].table.text === baseName &&
+          // A computed key can read an earlier local before a merged declaration binds it.
+          (lua.isStringLiteral(next.right[0].index) || lua.isNumericLiteral(next.right[0].index)) &&
+          !left.some((id) => id.text === baseName)
         ) {
           left.push(...next.left)
           right.push(...next.right)

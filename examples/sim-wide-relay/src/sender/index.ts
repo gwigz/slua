@@ -37,10 +37,10 @@ function extractKey(input: string): string {
 }
 
 /** Parse the argument from a command, trying each alias prefix */
-function parseCommandArg(cmd: string, text: string, ...aliases: string[]): string | undefined {
+function parseCommandArg(cmd: string, ...aliases: string[]): string | undefined {
   for (const alias of aliases) {
     if (cmd.startsWith(alias + " ")) {
-      return extractKey(text.substring(alias.length + 1).trim())
+      return extractKey(cmd.substring(alias.length + 1).trim())
     }
   }
 
@@ -70,7 +70,7 @@ function getBlockList(avatarKey: string): string[] {
     return []
   }
 
-  return data.split(",")
+  return data.toLowerCase().split(",")
 }
 
 function setBlockList(avatarKey: string, list: string[]) {
@@ -122,7 +122,7 @@ function handleCommand(avatarId: UUID, text: string) {
     return
   }
 
-  const blockTarget = parseCommandArg(cmd, text, "mute", "block")
+  const blockTarget = parseCommandArg(cmd, "mute", "block")
 
   if (blockTarget !== undefined) {
     if (blockTarget.length !== 36) {
@@ -162,7 +162,7 @@ function handleCommand(avatarId: UUID, text: string) {
     return
   }
 
-  const unblockTarget = parseCommandArg(cmd, text, "unmute", "unblock")
+  const unblockTarget = parseCommandArg(cmd, "unmute", "unblock")
 
   if (unblockTarget !== undefined) {
     const blocks = getBlockList(avatarKey)
@@ -233,7 +233,7 @@ function relayToOutOfRange(speakerId: UUID, message: string) {
     // Check per-user block list
     const blockData = ll.LinksetDataRead(`b:${agentKey}`)
 
-    if (blockData !== "" && blockData.includes(speakerKey)) {
+    if (blockData !== "" && blockData.toLowerCase().includes(speakerKey)) {
       continue
     }
 

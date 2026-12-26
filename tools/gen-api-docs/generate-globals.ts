@@ -62,7 +62,7 @@ function buildSignature(fn: FunctionDeclaration): string {
     typeParams.length > 0 ? `<${typeParams.map((tp) => tp.getText()).join(", ")}>` : ""
 
   const params = fn.getParameters().map((p) => {
-    const paramName = p.getName()
+    const paramName = (p.isRestParameter() ? "..." : "") + p.getName()
     const optional = p.hasQuestionToken() ? "?" : ""
     const type = p.getTypeNode()?.getText() ?? "unknown"
 

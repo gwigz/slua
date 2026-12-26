@@ -1,3 +1,7 @@
-oxfmt --write .
-oxlint
-git update-index --again
+# Check only paths in the commit. Leave working files and partial staging intact.
+staged_paths() {
+  git -C . diff --cached --name-only --diff-filter=ACMR -z
+}
+
+staged_paths | xargs -0 -r oxfmt --check --no-error-on-unmatched-pattern --
+staged_paths | xargs -0 -r oxlint --no-error-on-unmatched-pattern --

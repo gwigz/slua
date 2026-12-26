@@ -17,7 +17,7 @@ import { Settings, FlaskConical, Repeat, Timer } from "lucide-react"
 copies their TypeScript source directly into your project, so there is no
 package dependency and the code is yours to edit. Everything compiles to Lua
 through [TypeScript-to-Lua](https://typescripttolua.github.io), and `@define`
-flags strip whatever you did not enable.
+flags let you strip features you disable.
 
 ## Add modules
 
@@ -49,8 +49,8 @@ import { spawn, dialog } from "./modules/yield"
 
 Some modules use compile-time flags to strip unused code from the Lua output.
 Flags are set via the `define` option on `@gwigz/slua-tstl-plugin` in your
-tsconfig. When a flag is `false` (or omitted), the guarded code is removed
-entirely by dead code elimination.
+tsconfig. Set a flag to `false` to remove the guarded code. The plugin leaves
+guards and tagged declarations in place for flags missing from `define`.
 
 ```jsonc title="tsconfig.json"
 {
@@ -60,6 +60,7 @@ entirely by dead code elimination.
         "name": "@gwigz/slua-tstl-plugin",
         "define": {
           "CONFIG_YAML_PARSER": true,
+          "CONFIG_LLJSON_PARSER": false,
           "YIELD_DATASERVER_AGENT": true,
           "YIELD_HTTP": true,
         },
@@ -69,8 +70,8 @@ entirely by dead code elimination.
 }
 ```
 
-Only enable the flags you need, omitted flags default to `false` and their
-code is stripped. See each module's documentation for the available flags.
+The project templates include explicit defaults for the modules you select.
+Review those flags and set unused features to `false`.
 
 Flag-bearing modules ship a `flags.d.ts` next to their source, keep it in your
 tsconfig `include` (and any explicit build script file list), nothing imports

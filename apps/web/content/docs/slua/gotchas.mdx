@@ -70,6 +70,7 @@ the keys yourself if order matters.
 ## Arrays can't hold `nil`
 
 Arrays are plain Lua tables, and storing `undefined` (which becomes `nil`)
-punches a hole in them. `.length` (`#`) and iteration stop at the first hole, so
-the values after it are effectively lost. Rebuild the array with `filter`
-instead of assigning `undefined` to an element.
+punches a hole in them. `ipairs` stops at the first hole, but `.length` (`#`)
+can report a later index. For example, removing the middle element of a
+three-element array can leave its length at three. Use `filter` to remove
+elements while keeping the array dense.

@@ -81,7 +81,8 @@ a `value` function:
 const codec = createCodec({
   uuid: {
     create: (value) => ({ __type: "uuid", id: value }),
-    test: (uuid) => uuid?.__type === "uuid",
+    test: (uuid) =>
+      typeof uuid === "object" && uuid !== null && "__type" in uuid && uuid.__type === "uuid",
     value: (uuid) => uuid.id,
   },
 })

@@ -99,7 +99,7 @@ SLua's `ll.*` functions use 1-based indexing (Lua convention), but TypeScript us
 | `ll.GetSubString("hello", i, j)` | `ll.GetSubString("hello", i + 1, j + 1)`                     |
 | `ll.ListFindList(a, b)`          | `____tmp = ll.ListFindList(a, b); ____tmp and (____tmp - 1)` |
 
-- **`@indexArg`** parameters get `+ 1` (constant-folded for literals)
+- **`@indexArg`** parameters get `+ 1` except for negative literals and known negative constants, which count from the end
 - **`@indexReturn`** wraps the result in a nil-safe `____tmp and (____tmp - 1)` expression
 - Functions without these tags (e.g. `ll.Say`) are left unchanged
 
@@ -396,7 +396,7 @@ const [base, owner, group, everyone, nextOwner] = ll.GetObjectDetails(id, [OBJEC
 // all: number | undefined
 ```
 
-The return type is `MapObjectDetails<T> | []`, either the mapped tuple or an empty table when the target object doesn't exist. A truthiness check handles both cases:
+The return type is `MapObjectDetail<T> | []`, either the mapped tuple or an empty table when the target object doesn't exist. A truthiness check handles both cases:
 
 ```typescript
 const [pos] = ll.GetObjectDetails(id, [OBJECT_POS])
@@ -426,7 +426,7 @@ When the flags array isn't a const tuple (e.g. a dynamic `ObjectDetailFlag[]`), 
 
 ## Optimizations
 
-Pass `optimize: true` to enable all optimizations, or pass an object to pick individual flags. All flags default to `false` when not specified.
+`optimize: true` enables every optimization except `minifyNames`. To shorten local names, pass an object with `minifyNames: true` and list any other optimizations you want. Omitted flags in the object default to `false`.
 
 ```jsonc title="tsconfig.json"
 {
@@ -476,13 +476,13 @@ local result = ____filter_0
 
 ### `compoundAssignment`
 
-Rewrites self-reassignment arithmetic to Luau compound assignment operators.
+Rewrites arithmetic and string concatenation to Luau compound assignment operators. In the last row, `x` and `s` are strings.
 
-| TypeScript   | Lua output |
-| ------------ | ---------- |
-| `x = x + n`  | `x += n`   |
-| `x = x - 1`  | `x -= 1`   |
-| `x = x .. s` | `x ..= s`  |
+| TypeScript  | Lua output |
+| ----------- | ---------- |
+| `x = x + n` | `x += n`   |
+| `x = x - 1` | `x -= 1`   |
+| `x = x + s` | `x ..= s`  |
 
 ### `floorMultiply`
 

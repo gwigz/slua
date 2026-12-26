@@ -19,22 +19,23 @@ my-project/
 └── tsconfig.json
 ```
 
-Build once with the `build` script, or rebuild on every change with `dev`
-(which runs `tstl --watch`):
+Use `build` for a single build or `build:watch` to run `tstl --watch`
+without connecting to the viewer. The `dev` script runs the watcher through
+`slua-viewer connect --exec` and can push changed targets to the viewer.
 
 ```bash tab="npm"
 npm run build
-npm run dev
+npm run build:watch
 ```
 
 ```bash tab="pnpm"
 pnpm build
-pnpm dev
+pnpm build:watch
 ```
 
 ```bash tab="bun"
 bun run build
-bun run dev
+bun run build:watch
 ```
 
 ## Multi script
@@ -63,22 +64,23 @@ own output path. After bundling, `@gwigz/tstl-bundle-flatten` tree-shakes
 the flattened output, removing unused code (including vendored module
 functions, code pulled in through re-exports, and unused lualib functions).
 
-Build once with the `build` script, or rebuild on every change with `dev`
-(which runs `build.ts --watch`):
+Use `build` for a single build or `build:watch` to run `build.ts --watch`
+without connecting to the viewer. The `dev` script runs the watcher through
+`slua-viewer connect --exec` and can push changed targets to the viewer.
 
 ```bash tab="npm"
 npm run build
-npm run dev
+npm run build:watch
 ```
 
 ```bash tab="pnpm"
 pnpm build
-pnpm dev
+pnpm build:watch
 ```
 
 ```bash tab="bun"
 bun run build
-bun run dev
+bun run build:watch
 ```
 
 ## Optional extras

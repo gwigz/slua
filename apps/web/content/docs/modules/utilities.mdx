@@ -26,11 +26,11 @@ LLEvents.on("touch_start", (detected) => {
 
 ## Choosing the right utility
 
-| Utility    | Leading | Trailing | Drops calls         | Use when                                  |
+| Utility    | Leading | Trailing | Calls discarded     | Use when                                  |
 | ---------- | ------- | -------- | ------------------- | ----------------------------------------- |
-| `debounce` | No      | Yes      | No, defers          | You want to wait until activity stops     |
-| `throttle` | Yes     | Yes      | No, defers trailing | You want at most one call per interval    |
-| `cooldown` | Yes     | No       | Yes                 | You want a simple gate that drops repeats |
+| `debounce` | No      | Yes      | All except the last | You want to wait until activity stops     |
+| `throttle` | Yes     | Yes      | Intermediate calls  | You want at most one call per interval    |
+| `cooldown` | Yes     | No       | All repeats         | You want a simple gate that drops repeats |
 
 ## Cancel
 
@@ -62,7 +62,7 @@ export type API = {
 
 ### debounce
 
-Delay a save action until 2 seconds of silence after the last touch:
+After 2 seconds of silence, save only the ID from the last touch.
 
 ```ts
 const [save, cancelSave] = debounce((id: UUID) => {

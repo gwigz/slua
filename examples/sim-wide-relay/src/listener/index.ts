@@ -116,6 +116,16 @@ LLEvents.on("listen", (channel, _name, id, text) => {
 // Private channel commands
 
 function handlePrivateMessage(senderId: UUID, text: string) {
+  if (text === "PING") {
+    ll.RegionSayTo(
+      senderId,
+      config.PRIVATE_CHANNEL,
+      sign("READY", config.SIGN_NONCE, config.SIGN_WINDOW),
+    )
+
+    return
+  }
+
   // Relayed message from sender
   if (text.startsWith("RELAY|")) {
     handleRelayedMessage(text)
@@ -253,7 +263,9 @@ function returnToObject(objectId: UUID) {
 // Format: "RELAY|speakerId|message"
 
 function handleRelayedMessage(text: string) {
-  if (!assignedAvatar) {
+  const recipient = assignedAvatar
+
+  if (!recipient) {
     return
   }
 
@@ -264,7 +276,7 @@ function handleRelayedMessage(text: string) {
 
   // Buffer relay briefly to let natural chat arrive first for dedup
   LLTimers.once(config.RELAY_DELAY, () => {
-    if (!assignedAvatar) {
+    if (assignedAvatar !== recipient) {
       return
     }
 
@@ -284,7 +296,7 @@ function handleRelayedMessage(text: string) {
     ll.RegionSay(
       config.PRIVATE_CHANNEL,
       sign(
-        `SAY|${tostring(assignedAvatar)}|${speakerId}|${message}`,
+        `SAY|${tostring(recipient)}|${speakerId}|${message}`,
         config.SIGN_NONCE,
         config.SIGN_WINDOW,
       ),

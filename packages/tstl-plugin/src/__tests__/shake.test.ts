@@ -7,6 +7,25 @@ import { stripDeadExports } from "../shake-strip"
 const FIXTURES = resolve(import.meta.dir, "fixtures")
 
 describe("stripDeadExports", () => {
+  it("resolves exported aliases independently of local names and declaration order", () => {
+    const locals = `
+      function helper() { return 42 }
+      function implementation() { return helper() }
+      function publicName() { return 0 }
+    `
+    const exports = "export { implementation as publicName, publicName as unused }"
+
+    for (const source of [locals + exports, exports + locals]) {
+      const result = stripDeadExports(source, new Set(["publicName"]))
+
+      expect(result).toContain("function implementation")
+      expect(result).toContain("function helper")
+      expect(result).toContain("export { implementation as publicName }")
+      expect(result).not.toContain("function publicName")
+      expect(result).not.toContain("unused")
+    }
+  })
+
   it("removes unexported functions that are not reachable", () => {
     const source = `
 export function keep(a: number) { return a }

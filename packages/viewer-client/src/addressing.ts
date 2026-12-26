@@ -137,19 +137,19 @@ function itemMatches(item: ObjectInventoryItem, needle: string): boolean {
   return item.name === needle || displayName(item) === needle
 }
 
-function linkMatches(link: LinkedObject, needle: string, ambiguous: boolean): boolean {
+function findLink(links: LinkedObject[], needle: string): LinkedObject | undefined {
   if (isUuid(needle)) {
-    return link.linkId.toLowerCase() === needle.toLowerCase()
+    return links.find((link) => link.linkId.toLowerCase() === needle.toLowerCase())
   }
 
-  if (needle === String(link.linkNumber)) {
-    return true
-  }
+  const named = links.filter((link) => link.linkName === needle)
 
-  // Sibling prims often share a name, so the viewer disambiguates them as
-  // "Name (linkNumber)". Accept both forms.
-  return (
-    (!ambiguous && link.linkName === needle) || needle === `${link.linkName} (${link.linkNumber})`
+  // A literal name can itself look like the viewer's numbered display name.
+  return links.find(
+    (link) =>
+      needle === String(link.linkNumber) ||
+      (named.length === 1 && link === named[0]) ||
+      (named.length === 0 && needle === `${link.linkName} (${link.linkNumber})`),
   )
 }
 
@@ -179,9 +179,7 @@ class MissingListingError extends Error {}
 
 export function findItem(object: PublishedObject, ref: ObjectRef): ResolvedItem {
   if (ref.link !== undefined) {
-    const links = object.linkedObjects ?? []
-    const ambiguous = links.filter((link) => link.linkName === ref.link).length > 1
-    const link = links.find((candidate) => linkMatches(candidate, ref.link!, ambiguous))
+    const link = findLink(object.linkedObjects ?? [], ref.link)
 
     if (!link) {
       throw new MissingListingError(`no linked prim "${ref.link}" in ${object.objectName}`)

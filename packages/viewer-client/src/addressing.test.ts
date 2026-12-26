@@ -157,6 +157,19 @@ describe("findItem", () => {
     expect(found.itemId).toBe(CHILD_ITEM_ID)
   })
 
+  it("prefers a unique literal link name to a generated numbered name", () => {
+    const panel = object.linkedObjects![0]
+    const literal = { ...panel, linkName: "Panel (2)", linkNumber: 3, linkId: "literal" }
+    const ref = { object: byId(ROOT_ID), link: "Panel (2)", item: "Child" }
+
+    for (const linkedObjects of [
+      [panel, literal],
+      [literal, panel],
+    ]) {
+      expect(findItem({ ...object, linkedObjects }, ref).primId).toBe("literal")
+    }
+  })
+
   it("searches child prims when no link is given", () => {
     expect(findItem(object, { object: byId(ROOT_ID), item: "Child" }).primId).toBe(CHILD_ID)
   })

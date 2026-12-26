@@ -13,24 +13,22 @@ export function stripDeadExports(source: string, survivingExports: Set<string>):
   // 1. Map declaration names to their nodes
   const declarations = new Map<string, ts.Node>()
   const stmtNames = new Map<ts.Node, string[]>()
+  const namedExports = new Map<string, string | undefined>()
 
   for (const stmt of sourceFile.statements) {
     const names = getDeclaredNames(stmt)
 
     stmtNames.set(stmt, names)
 
-    if (
-      ts.isExportDeclaration(stmt) &&
-      !stmt.moduleSpecifier &&
-      stmt.exportClause &&
-      ts.isNamedExports(stmt.exportClause)
-    ) {
-      // A local export points at its implementation. Keep the implementation's
-      // references, and follow only the selected specifier for an alias.
+    if (ts.isExportDeclaration(stmt) && stmt.exportClause && ts.isNamedExports(stmt.exportClause)) {
+      // An export name can coincide with an unrelated local. A re-export
+      // from another module has no local binding at all.
       for (const specifier of stmt.exportClause.elements) {
-        if (!declarations.has(specifier.name.text)) {
-          declarations.set(specifier.name.text, specifier)
-        }
+        const local = stmt.moduleSpecifier
+          ? undefined
+          : (specifier.propertyName ?? specifier.name).text
+
+        namedExports.set(specifier.name.text, local)
       }
     } else {
       for (const name of names) {
@@ -70,8 +68,10 @@ export function stripDeadExports(source: string, survivingExports: Set<string>):
   }
 
   for (const name of survivingExports) {
-    if (declarations.has(name)) {
-      markReachable(name)
+    const local = namedExports.has(name) ? namedExports.get(name) : name
+
+    if (local !== undefined && declarations.has(local)) {
+      markReachable(local)
     }
   }
 
@@ -114,7 +114,7 @@ export function stripDeadExports(source: string, survivingExports: Set<string>):
           ts.isNamedExports(stmt.exportClause)
         ) {
           const liveElements = stmt.exportClause.elements.filter(
-            (e) => e.isTypeOnly || reachable.has(e.name.text),
+            (e) => e.isTypeOnly || survivingExports.has(e.name.text),
           )
 
           if (liveElements.length === 0) {

@@ -88,7 +88,10 @@ function pairs<K extends PropertyKey, V>(
 Executes function f in protected mode, calling it with the provided arguments. Returns a boolean indicating success. If true, it also returns the function's results. If false, it returns the error message.
 
 ```ts
-function pcall(f: (...args: any[]) => any, args: any[]): any
+function pcall(
+  f: (...args: any[]) => any,
+  ...args: any[]
+): LuaMultiReturn<[boolean, ...args: any[]]>
 ```
 
 ### `print`
@@ -96,7 +99,7 @@ function pcall(f: (...args: any[]) => any, args: any[]): any
 Sends all arguments as text privately to the object owner, separated by 4 spaces. The owner must be currently in the same region for the message to be received.
 
 ```ts
-function print(args: any[]): void
+function print(...args: any[]): void
 ```
 
 ### `rawequal`
@@ -144,7 +147,7 @@ function require(target: any): any
 Returns the number of arguments after `#`.
 
 ```ts
-function select(i: "#", args: any[]): number
+function select(i: "#", ...args: any[]): number
 ```
 
 ### `select`
@@ -152,7 +155,7 @@ function select(i: "#", args: any[]): number
 Returns a subset of arguments starting from the specified index. Supports negative indexing. If index is '#', returns the number of arguments.
 
 ```ts
-function select(i: string | number, args: any[]): LuaMultiReturn<any[]>
+function select(i: string | number, ...args: any[]): LuaMultiReturn<any[]>
 ```
 
 ### `setmetatable`
@@ -200,7 +203,11 @@ function unpack<V>(tab: V[], i?: number, j?: number): LuaMultiReturn<V[]>
 Calls function f with the provided arguments, handling errors with err if they occur.
 
 ```ts
-function xpcall<E>(f: (...args: any[]) => any, err: (...args: any[]) => any, args: any[]): any
+function xpcall<E>(
+  f: (...args: any[]) => any,
+  err: (...args: any[]) => any,
+  ...args: any[]
+): LuaMultiReturn<[boolean, ...args: any[]]>
 ```
 
 ## SLua-specific globals

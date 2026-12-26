@@ -684,7 +684,7 @@ const GLOBAL_KEYS = [
   "HTTP_EXTENDED_ERROR",
 ] as const
 
-const savedGlobals: Record<string, any> = {}
+let savedGlobals: Record<string, any> | undefined
 
 /**
  * Install mock globals into the test environment.
@@ -696,10 +696,13 @@ export function setup(): void {
   // Truncate in place so references from chatMessages() stay live
   chatLog.length = 0
 
-  // Save any existing values
-  for (const key of GLOBAL_KEYS) {
-    if (key in g) {
-      savedGlobals[key] = g[key]
+  if (!savedGlobals) {
+    savedGlobals = {}
+
+    for (const key of GLOBAL_KEYS) {
+      if (key in g) {
+        savedGlobals[key] = g[key]
+      }
     }
   }
 
@@ -771,13 +774,16 @@ export function setup(): void {
 export function teardown(): void {
   const g = globalThis as any
 
-  for (const key of GLOBAL_KEYS) {
-    if (key in savedGlobals) {
-      g[key] = savedGlobals[key]
-      delete savedGlobals[key]
-    } else {
-      delete g[key]
+  if (savedGlobals) {
+    for (const key of GLOBAL_KEYS) {
+      if (key in savedGlobals) {
+        g[key] = savedGlobals[key]
+      } else {
+        delete g[key]
+      }
     }
+
+    savedGlobals = undefined
   }
 
   notecards = {}

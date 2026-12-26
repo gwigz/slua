@@ -156,10 +156,12 @@ export function transpileOptimized(code: string) {
 export function transpileWithOptimize(
   code: string,
   optimize: boolean | import("../optimize").OptimizeFlags,
+  noImplicitSelf = true,
 ) {
   const optPlugin = createPlugin({ optimize })
   const optOptions: tstl.CompilerOptions = {
     ...simpleOptions,
+    noImplicitSelf,
     luaPlugins: [{ plugin: optPlugin as tstl.Plugin }],
   }
 

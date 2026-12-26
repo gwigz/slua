@@ -724,6 +724,13 @@ export function minifyLocalNames(file: lua.File): boolean {
 
   const root = createMinifyScope(undefined, blockNames.get(file) ?? new Set())
 
+  // One-letter identifiers keep their spelling even inside nested closures.
+  walkIdentifiers(file, (id) => {
+    if (id.text.length === 1) {
+      root.used.add(id.text)
+    }
+  })
+
   return rewriteBlockNames(file, root, blockNames, false)
 }
 

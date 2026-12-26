@@ -238,3 +238,17 @@ describe("end-to-end: shakeModules + stripDeadExports", () => {
     // (imports are always preserved, harmless for TSTL)
   })
 })
+
+it("retains dependencies of a declaration exported in a later statement", () => {
+  const source = `
+    function helper() { return 42 }
+    function used() { return helper() }
+    function unused() { return 0 }
+    export { used, unused }
+  `
+  const result = stripDeadExports(source, new Set(["used"]))
+
+  expect(result).toContain("function helper")
+  expect(result).toContain("function used")
+  expect(result).not.toContain("unused")
+})

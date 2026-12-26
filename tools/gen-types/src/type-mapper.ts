@@ -163,7 +163,7 @@ function mapFunctionParams(params: string): string {
       if (part.startsWith("...")) {
         const varType = part.slice(3).trim()
 
-        return `...args: ${mapType(varType)}[]`
+        return `...args: ${arrayOf(mapType(varType))}`
       }
 
       // Find the first colon at the top level (not inside braces/parens)
@@ -348,23 +348,13 @@ export function mapType(luauType: string): string {
       return `...args: any[]`
     }
 
-    return `...args: ${mapType(varType)}[]`
+    return `...args: ${arrayOf(mapType(varType))}`
   }
 
-  if (input.endsWith("?") && !input.includes("|")) {
-    const base = input.slice(0, -1).trim()
+  if (isOptionalType(input)) {
+    const mapped = mapType(input.slice(0, -1))
 
-    // Validate that the base is balanced (all parens/braces closed)
-    if (isBalanced(base)) {
-      const mapped = mapType(base)
-
-      // Parenthesize function types so `| undefined` applies to the whole type
-      if (mapped.includes("=>")) {
-        return `(${mapped}) | undefined`
-      }
-
-      return `${mapped} | undefined`
-    }
+    return mapped.includes("=>") ? `(${mapped}) | undefined` : `${mapped} | undefined`
   }
 
   if (input in PRIMITIVES) {
@@ -384,10 +374,6 @@ export function mapType(luauType: string): string {
   }
 
   if (PASSTHROUGH_TYPES.has(input)) {
-    return input
-  }
-
-  if (input.startsWith('"') && input.endsWith('"')) {
     return input
   }
 
@@ -475,17 +461,7 @@ export function mapType(luauType: string): string {
       return mapNamedStruct(inner)
     }
 
-    // Union array: {A | B | C}
-    const innerUnionParts = splitTopLevel(inner, " | ")
-
-    if (innerUnionParts.length > 1) {
-      const mapped = innerUnionParts.map((p) => mapType(p.trim())).join(" | ")
-
-      return `(${mapped})[]`
-    }
-
-    // Simple array: {T}
-    return `${mapType(inner)}[]`
+    return arrayOf(mapType(inner))
   }
 
   if (input.startsWith("(") && input.endsWith(")")) {
@@ -530,7 +506,7 @@ export function mapReturnType(luauType: string): string {
 
   // Variadic returns are several Lua values, so destructuring must not unpack a table
   if (input.startsWith("...")) {
-    return `LuaMultiReturn<${mapVariadicArray(input.slice(3).trim())}>`
+    return `LuaMultiReturn<${arrayOf(mapType(input.slice(3)), true)}>`
   }
 
   // Variadic type pack reference as return: "R..." -> "any"
@@ -543,8 +519,8 @@ export function mapReturnType(luauType: string): string {
     return "any"
   }
 
-  // Parenthesized return type -- could be a tuple or just grouping
-  if (input.startsWith("(") && input.endsWith(")")) {
+  // Unwrap only if both parentheses belong to the same group.
+  if (input.startsWith("(") && input.endsWith(")") && isBalanced(input.slice(1, -1))) {
     const inner = input.slice(1, -1).trim()
     const parts = splitTopLevel(inner, ",").map((p) => p.trim())
 
@@ -562,35 +538,15 @@ export function mapReturnType(luauType: string): string {
     return `LuaMultiReturn<[${mapped.join(", ")}]>`
   }
 
-  // Optional tuple: "(A, B)?" -- strip the ? and wrap
-  if (input.endsWith("?")) {
-    const base = input.slice(0, -1).trim()
-
-    if (base.startsWith("(") && base.endsWith(")")) {
-      return `${mapReturnType(base)} | undefined`
-    }
-  }
-
-  // For everything else, delegate to mapType
   return mapType(input)
 }
 
-function mapVariadicArray(elementType: string) {
-  const mapped = mapType(elementType)
-
-  // Parenthesize unions: "...string?" -> "(string | undefined)[]"
-  // Checked before the [] preservation so "string | number[]" is not
-  // mistaken for an array type
-  if (splitTopLevel(mapped, " | ").length > 1) {
+function arrayOf(mapped: string, preserveArray = false) {
+  if (splitTopLevel(mapped, " | ").length > 1 || splitTopLevel(mapped, "=>").length > 1) {
     return `(${mapped})[]`
   }
 
-  // Strip trailing [] if present (mapType adds it for some types)
-  if (mapped.endsWith("[]")) {
-    return mapped
-  }
-
-  return `${mapped}[]`
+  return preserveArray && mapped.endsWith("[]") ? mapped : `${mapped}[]`
 }
 
 /**

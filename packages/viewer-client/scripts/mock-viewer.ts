@@ -227,6 +227,12 @@ const server = Bun.serve({
       await writeFile(path, value, "utf8")
       challenges.set(ws as object, { dir, path, value })
 
+      if (ws.readyState !== WebSocket.OPEN) {
+        await clearChallenge(ws as object)
+
+        return
+      }
+
       send(ws, {
         jsonrpc: "2.0",
         id: 1,
@@ -254,7 +260,7 @@ const server = Bun.serve({
 
         await clearChallenge(ws as object)
 
-        if (message.result.challenge_response !== challenge!.value) {
+        if (!challenge || message.result.challenge_response !== challenge.value) {
           send(ws, {
             jsonrpc: "2.0",
             method: "session.disconnect",

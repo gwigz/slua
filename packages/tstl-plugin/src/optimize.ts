@@ -1,5 +1,9 @@
 import * as ts from "typescript"
 import * as tstl from "typescript-to-lua"
+import {
+  ContextType,
+  getFunctionContextType,
+} from "typescript-to-lua/dist/transformation/utils/function-context.js"
 import { isMethodCall, isArrayType } from "./utils.js"
 import type { CallTransform } from "./transforms.js"
 
@@ -153,15 +157,13 @@ export function createOptimizeTransforms(filterSkipFiles: Set<string>): CallTran
         )
         const cb = context.transformExpression(node.arguments[0])
 
-        // Strip TSTL's context parameter (____) from the callback if present.
-        // Array callbacks are always called positionally; the context param is dead.
-        if (
-          tstl.isFunctionExpression(cb) &&
-          cb.params &&
-          cb.params.length > 0 &&
-          cb.params[0].text === "____"
-        ) {
+        const callbackType = context.checker.getTypeAtLocation(node.arguments[0])
+        let needsSelf = getFunctionContextType(context, callbackType) === ContextType.NonVoid
+
+        // An inline arrow's synthetic context parameter is unused and can be elided.
+        if (needsSelf && tstl.isFunctionExpression(cb) && cb.params?.[0]?.text === "____") {
           cb.params = cb.params.slice(1)
+          needsSelf = false
         }
 
         // local ____filter_fn_N = <callback>
@@ -176,10 +178,12 @@ export function createOptimizeTransforms(filterSkipFiles: Set<string>): CallTran
           ),
         )
 
-        // ____filter_fn_N(____filter_v_N)
-        const filterCall = tstl.createCallExpression(tstl.cloneIdentifier(cbId), [
-          tstl.cloneIdentifier(valueId),
-        ])
+        // Match the callback's calling convention, including named predicates.
+        const value = tstl.cloneIdentifier(valueId)
+        const filterCall = tstl.createCallExpression(
+          tstl.cloneIdentifier(cbId),
+          needsSelf ? [tstl.createNilLiteral(), value] : [value],
+        )
 
         // ____filter_N[#____filter_N + 1] = ____filter_v_N
         const appendStmt = tstl.createAssignmentStatement(

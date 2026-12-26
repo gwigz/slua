@@ -185,3 +185,24 @@ describe("mapReturnType", () => {
     expect(mapReturnType("(string)")).toBe("string")
   })
 })
+
+it("keeps optional results on the callback and maps optional grouped unions", () => {
+  expect(mapType("(a: number) -> string?")).toBe("(this: void, a: number) => string | undefined")
+  expect(mapType("(vector | string)?")).toBe("Vector | string | undefined")
+})
+
+it("maps unions between literals and preserves pipes inside a literal", () => {
+  expect(mapType('"a | b" | nil | "c"')).toBe('"a | b" | undefined | "c"')
+})
+
+it("groups optional and function elements before adding array brackets", () => {
+  expect(mapType("{string?}")).toBe("(string | undefined)[]")
+  expect(mapType("{(x: number) -> string}")).toBe("((this: void, x: number) => string)[]")
+  expect(mapType("{{number}}")).toBe("number[][]")
+})
+
+it("only unwraps parentheses around a whole return type", () => {
+  expect(mapReturnType("(string) | (number)")).toBe("string | number")
+  expect(mapReturnType("(string, vector)?")).toBe("LuaMultiReturn<[string, Vector]> | undefined")
+  expect(mapReturnType("(a: number) -> (string)")).toBe("(this: void, a: number) => string")
+})

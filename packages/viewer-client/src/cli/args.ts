@@ -200,7 +200,7 @@ function rawParse(argv: string[]) {
       tokens: true,
     })
 
-    const tail = tokens.find((token) => token.kind === "option" && token.name === "tail")
+    const tail = tokens.findLast((token) => token.kind === "option" && token.name === "tail")
 
     // The command itself is the first positional, so the second is the first
     // one the command was given.
@@ -208,7 +208,10 @@ function rawParse(argv: string[]) {
 
     // `push --tail main.slua` and `push main.slua --tail soon` are one shape to
     // parseArgs, and only the order says which token --tail was reaching for.
-    const tailLeads = tail !== undefined && (first === undefined || first.index > tail.index)
+    const tailLeads =
+      tail?.kind === "option" &&
+      !tail.inlineValue &&
+      (first === undefined || first.index > tail.index)
 
     return { values, positionals, tailLeads }
   } catch (error) {

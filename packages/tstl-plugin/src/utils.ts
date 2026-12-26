@@ -253,7 +253,7 @@ export function isStringOrNumberLike(checker: ts.TypeChecker, expr: ts.Expressio
 export function isArrayType(expr: ts.Expression, checker: ts.TypeChecker) {
   const type = checker.getTypeAtLocation(expr)
 
-  return checker.isArrayLikeType(type)
+  return (type.flags & ts.TypeFlags.Any) === 0 && checker.isArrayLikeType(type)
 }
 
 export function isAnyType(expr: ts.Expression, checker: ts.TypeChecker) {
@@ -487,7 +487,10 @@ export function extractConcatSelfAssignment(
     return null
   }
 
-  if (expr.right.expression.expression.text !== expr.left.text) {
+  if (
+    expr.right.expression.expression.text !== expr.left.text ||
+    !isArrayType(expr.right.expression.expression, checker)
+  ) {
     return null
   }
 
@@ -543,7 +546,7 @@ export function extractSpreadSelfAssignment(
     return null
   }
 
-  if (first.expression.text !== expr.left.text) {
+  if (first.expression.text !== expr.left.text || !isArrayType(first.expression, checker)) {
     return null
   }
 
@@ -887,7 +890,7 @@ export function emitLLIndexCall(
   }
 
   // Nil-safe return adjustment: `local __tmp = ll.Fn(...); __tmp and (__tmp - 1)`
-  const tempId = tstl.createIdentifier("____tmp")
+  const tempId = tstl.createIdentifier(context.createTempName("tmp"))
 
   context.addPrecedingStatements(tstl.createVariableDeclarationStatement(tempId, call, node))
 

@@ -304,3 +304,8 @@ describe("helpText", () => {
     }
   })
 })
+
+it("never treats an explicit --tail value as a filename", () => {
+  expect(() => parseCliArgs(["push", "--tail=soon"])).toThrow(CliUsageError)
+  expect(() => parseCliArgs(["push", "--tail=soon", "Obj/Main"])).toThrow(/--tail/)
+})

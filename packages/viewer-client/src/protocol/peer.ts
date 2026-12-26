@@ -272,6 +272,7 @@ export class ViewerConnection {
         clearTimeout(timer)
         offOk()
         offDisconnect()
+        offClose()
         fn()
       }
 
@@ -280,6 +281,10 @@ export class ViewerConnection {
       }, timeoutMs)
 
       const offOk = this.peer.on("session.ok", () => settle(resolve))
+
+      const offClose = this.peer.onClose(() => {
+        settle(() => reject(new HandshakeError("connection closed during handshake")))
+      })
 
       const offDisconnect = this.peer.on("session.disconnect", (params: SessionDisconnect) => {
         settle(() =>

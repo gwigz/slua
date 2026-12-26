@@ -615,3 +615,42 @@ describe("ensurePublished by description", () => {
     ).rejects.toThrow(/Explore in IDE/)
   })
 })
+
+it("disambiguates only siblings that share a link name", () => {
+  const panel = object.linkedObjects![0]
+  const mixed = {
+    ...object,
+    linkedObjects: [
+      panel,
+      { ...panel, linkNumber: 3, linkId: "second" },
+      { ...panel, linkName: "Dial", linkNumber: 4, linkId: "dial" },
+    ],
+  }
+  const byLink = (link: string) => findItem(mixed, { object: byId(ROOT_ID), link, item: "Child" })
+
+  expect(byLink("Dial").primId).toBe("dial")
+  expect(byLink("Dial (4)").primId).toBe("dial")
+  expect(byLink("Panel (3)").primId).toBe("second")
+  expect(() => byLink("Panel")).toThrow(/no linked prim/)
+})
+
+it("preserves a publish timeout and does not retry a viewer refusal", async () => {
+  let listings = 0
+  const client = {
+    objectList: async () => {
+      listings++
+
+      return { objects: [] }
+    },
+    on: () => () => {},
+    objectRequest: async () => ({ success: false, message: "declined" }),
+  } as unknown as ViewerClient
+
+  await expect(
+    resolveItem(client, { object: byName("Test Object"), item: "Main" }, { waitMs: 1 }),
+  ).rejects.toThrow(/did not publish/)
+  await expect(resolveItem(client, { object: byId(ROOT_ID), item: "Main" })).rejects.toThrow(
+    /declined/,
+  )
+  expect(listings).toBe(2)
+})

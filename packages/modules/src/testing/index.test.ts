@@ -218,3 +218,19 @@ describe("with mocks installed", () => {
     })
   })
 })
+
+it("restores original and absent globals after repeated setup", () => {
+  g.Vector = "sentinel"
+
+  try {
+    setup()
+    setup()
+    teardown()
+    expect(g.Vector).toBe("sentinel")
+    expect(g.vector).toBeUndefined()
+    teardown()
+    expect(g.Vector).toBe("sentinel")
+  } finally {
+    delete g.Vector
+  }
+})

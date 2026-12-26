@@ -266,19 +266,24 @@ export function kvRead(key: string, timeout: number): YieldResult<{ ok: boolean;
   return $multi(true, { ok: success, value }) as YieldResult<{ ok: boolean; value: string }>
 }
 
-/**
- * Create a key-value pair in the experience KV store.
- *
- * @define YIELD_KV
- */
-export function kvCreate(key: string, value: string, timeout: number): YieldResult<boolean> {
-  const [ok, raw] = yieldDataserver(ll.CreateKeyValue(key, value), timeout)
+/** @define YIELD_KV */
+function yieldKvStatus(requestId: UUID, timeout: number): YieldResult<boolean> {
+  const [ok, raw] = yieldDataserver(requestId, timeout)
 
   if (!ok) {
     return $multi(false, "timeout") as YieldResult<boolean>
   }
 
   return $multi(true, raw.substring(0, raw.indexOf(",")) === "1") as YieldResult<boolean>
+}
+
+/**
+ * Create a key-value pair in the experience KV store.
+ *
+ * @define YIELD_KV
+ */
+export function kvCreate(key: string, value: string, timeout: number): YieldResult<boolean> {
+  return yieldKvStatus(ll.CreateKeyValue(key, value), timeout)
 }
 
 /**
@@ -287,13 +292,7 @@ export function kvCreate(key: string, value: string, timeout: number): YieldResu
  * @define YIELD_KV
  */
 export function kvUpdate(key: string, value: string, timeout: number): YieldResult<boolean> {
-  const [ok, raw] = yieldDataserver(ll.UpdateKeyValue(key, value, false, ""), timeout)
-
-  if (!ok) {
-    return $multi(false, "timeout") as YieldResult<boolean>
-  }
-
-  return $multi(true, raw.substring(0, raw.indexOf(",")) === "1") as YieldResult<boolean>
+  return yieldKvStatus(ll.UpdateKeyValue(key, value, false, ""), timeout)
 }
 
 /**
@@ -302,13 +301,7 @@ export function kvUpdate(key: string, value: string, timeout: number): YieldResu
  * @define YIELD_KV
  */
 export function kvDelete(key: string, timeout: number): YieldResult<boolean> {
-  const [ok, raw] = yieldDataserver(ll.DeleteKeyValue(key), timeout)
-
-  if (!ok) {
-    return $multi(false, "timeout") as YieldResult<boolean>
-  }
-
-  return $multi(true, raw.substring(0, raw.indexOf(",")) === "1") as YieldResult<boolean>
+  return yieldKvStatus(ll.DeleteKeyValue(key), timeout)
 }
 
 /**

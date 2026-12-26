@@ -1,6 +1,7 @@
 // TypeScript lib files bundled as raw strings for the browser.
 // With noLib: true, TypeScript won't auto-load these, so we provide them
 // as virtual files (TSTL worker) or extra libs (Monaco editor).
+import { TS_LIB_NAMES } from "../ts-lib-names"
 import libEs5 from "typescript/lib/lib.es5.d.ts?raw"
 import libEs2015Core from "typescript/lib/lib.es2015.core.d.ts?raw"
 import libEs2015Collection from "typescript/lib/lib.es2015.collection.d.ts?raw"
@@ -46,11 +47,6 @@ const contents = [
   libEs2022String,
   libEs2023Array,
 ]
-
-// Re-export the canonical name list from ts-lib-names.ts
-export { TS_LIB_NAMES } from "./ts-lib-names"
-
-import { TS_LIB_NAMES } from "./ts-lib-names"
 
 /** [filename, content] pairs for all bundled TypeScript lib files. */
 export const tsLibs: [string, string][] = TS_LIB_NAMES.map((name, i) => [name, contents[i]])

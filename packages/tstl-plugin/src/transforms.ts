@@ -46,6 +46,19 @@ export type CallTransform = {
   emit: (node: ts.CallExpression, context: tstl.TransformationContext) => tstl.Expression
 }
 
+function trimTransform(method: string, flag: string): CallTransform {
+  return {
+    match: (node, checker) => isMethodCall(node, checker, isStringType, method, 0),
+    emit: (node, context) => {
+      const str = context.transformExpression(
+        (node.expression as ts.PropertyAccessExpression).expression,
+      )
+
+      return createNamespacedCall("ll", "StringTrim", [str, tstl.createIdentifier(flag)], node)
+    },
+  }
+}
+
 export const CALL_TRANSFORMS: CallTransform[] = [
   // JSON.stringify(val) -> lljson.encode(val)
   {
@@ -97,54 +110,9 @@ export const CALL_TRANSFORMS: CallTransform[] = [
       return createNamespacedCall("ll", "ToLower", [str], node)
     },
   },
-  // str.trim() -> ll.StringTrim(str, STRING_TRIM)
-  {
-    match: (node, checker) => isMethodCall(node, checker, isStringType, "trim", 0),
-    emit: (node, context) => {
-      const str = context.transformExpression(
-        (node.expression as ts.PropertyAccessExpression).expression,
-      )
-
-      return createNamespacedCall(
-        "ll",
-        "StringTrim",
-        [str, tstl.createIdentifier("STRING_TRIM")],
-        node,
-      )
-    },
-  },
-  // str.trimStart() -> ll.StringTrim(str, STRING_TRIM_HEAD)
-  {
-    match: (node, checker) => isMethodCall(node, checker, isStringType, "trimStart", 0),
-    emit: (node, context) => {
-      const str = context.transformExpression(
-        (node.expression as ts.PropertyAccessExpression).expression,
-      )
-
-      return createNamespacedCall(
-        "ll",
-        "StringTrim",
-        [str, tstl.createIdentifier("STRING_TRIM_HEAD")],
-        node,
-      )
-    },
-  },
-  // str.trimEnd() -> ll.StringTrim(str, STRING_TRIM_TAIL)
-  {
-    match: (node, checker) => isMethodCall(node, checker, isStringType, "trimEnd", 0),
-    emit: (node, context) => {
-      const str = context.transformExpression(
-        (node.expression as ts.PropertyAccessExpression).expression,
-      )
-
-      return createNamespacedCall(
-        "ll",
-        "StringTrim",
-        [str, tstl.createIdentifier("STRING_TRIM_TAIL")],
-        node,
-      )
-    },
-  },
+  trimTransform("trim", "STRING_TRIM"),
+  trimTransform("trimStart", "STRING_TRIM_HEAD"),
+  trimTransform("trimEnd", "STRING_TRIM_TAIL"),
   // str.indexOf(x) -> (string.find(str, x, 1, true) or 0) - 1
   {
     match: (node, checker) => isMethodCall(node, checker, isStringType, "indexOf", 1),

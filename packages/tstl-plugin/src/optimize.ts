@@ -58,39 +58,29 @@ export function countFilterCalls(program: ts.Program, bundle: boolean): Set<stri
   const checker = program.getTypeChecker()
   const sourceFiles = program.getSourceFiles().filter((sf) => !sf.isDeclarationFile)
 
-  if (bundle) {
-    let total = 0
+  let total = 0
 
-    for (const sf of sourceFiles) {
-      ts.forEachChild(sf, function visit(node) {
-        if (isArrayFilterCall(node, checker)) {
-          total++
-        }
+  for (const sf of sourceFiles) {
+    let count = 0
 
-        ts.forEachChild(node, visit)
-      })
-    }
-
-    if (total > 1) {
-      for (const sf of sourceFiles) {
-        skip.add(sf.fileName)
+    ts.forEachChild(sf, function visit(node) {
+      if (isArrayFilterCall(node, checker)) {
+        count++
       }
+
+      ts.forEachChild(node, visit)
+    })
+
+    total += count
+
+    if (!bundle && count > 1) {
+      skip.add(sf.fileName)
     }
-  } else {
+  }
+
+  if (bundle && total > 1) {
     for (const sf of sourceFiles) {
-      let count = 0
-
-      ts.forEachChild(sf, function visit(node) {
-        if (isArrayFilterCall(node, checker)) {
-          count++
-        }
-
-        ts.forEachChild(node, visit)
-      })
-
-      if (count > 1) {
-        skip.add(sf.fileName)
-      }
+      skip.add(sf.fileName)
     }
   }
 

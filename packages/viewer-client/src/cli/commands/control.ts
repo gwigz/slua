@@ -25,23 +25,14 @@ export async function statusCommand(control: ControlClient, reporter: Reporter):
 
   reporter.data(status)
 
-  const viewer = status as unknown as {
-    connected: boolean
-    watching: boolean
-    pushing: boolean
-    cursor: number
-    logPath?: string
-    viewer?: { port?: number; name?: string }
-  }
-
   reporter.line(
-    `${viewer.connected ? pc.green("connected") : pc.yellow("disconnected")} to ${
-      viewer.viewer?.name ?? "the viewer"
-    } on ${viewer.viewer?.port ?? "?"}`,
+    `${status.connected ? pc.green("connected") : pc.yellow("disconnected")} to ${
+      status.viewer?.name ?? "the viewer"
+    } on ${status.viewer?.port ?? "?"}`,
   )
 
   reporter.line(
-    `${status.watching ? "watching" : "not watching"}${status.pushing ? ", push in flight" : ""}, cursor ${viewer.cursor}`,
+    `${status.watching ? "watching" : "not watching"}${status.pushing ? ", push in flight" : ""}, cursor ${status.cursor}`,
   )
 
   for (const target of status.targets) {
@@ -55,8 +46,8 @@ export async function statusCommand(control: ControlClient, reporter: Reporter):
     reporter.line(`  ${target.name} → ${target.item ?? "?"}  ${state}`)
   }
 
-  if (viewer.logPath) {
-    reporter.line(pc.dim(`  logs in ${displayPath(viewer.logPath)}`))
+  if (status.logPath) {
+    reporter.line(pc.dim(`  logs in ${displayPath(status.logPath)}`))
   }
 
   return 0

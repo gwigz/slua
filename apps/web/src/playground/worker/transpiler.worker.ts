@@ -1,7 +1,7 @@
 import ts from "typescript"
 import * as tstl from "typescript-to-lua"
 import createPlugin from "@gwigz/slua-tstl-plugin"
-import type { WorkerRequest } from "../types"
+import type { WorkerDiagnostic, WorkerRequest } from "../types"
 import sluaTypes from "@gwigz/slua-types/index.d.ts?raw"
 import langExt from "@typescript-to-lua/language-extensions/index.d.ts?raw"
 import lualibFiles from "virtual:tstl-lualib"
@@ -20,18 +20,6 @@ ts.sys.readFile = (filePath: string, encoding?: string) => {
   }
 
   return _readFile(filePath, encoding)
-}
-
-export interface WorkerDiagnostic {
-  message: string
-  start: number | undefined
-  length: number | undefined
-  stack?: string
-}
-
-export interface WorkerResponse {
-  lua: string
-  diagnostics: WorkerDiagnostic[]
 }
 
 const TSTL_OPTIONS: tstl.CompilerOptions = {

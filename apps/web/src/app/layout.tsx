@@ -1,9 +1,6 @@
 import { Inter } from "next/font/google"
 import { Provider } from "~/components/provider"
 import type { Metadata } from "next"
-import "@fontsource-variable/sora"
-import "@fontsource/fira-code/400.css"
-import "@fontsource/fira-code/500.css"
 import "./global.css"
 
 const inter = Inter({

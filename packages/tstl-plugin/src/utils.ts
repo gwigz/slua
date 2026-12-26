@@ -15,11 +15,7 @@ export function createBit32Call(
   args: tstl.Expression[],
   node?: ts.Node,
 ): tstl.CallExpression {
-  return tstl.createCallExpression(
-    tstl.createTableIndexExpression(tstl.createIdentifier("bit32"), tstl.createStringLiteral(fn)),
-    args,
-    node,
-  )
+  return createNamespacedCall("bit32", fn, args, node)
 }
 
 /** Whether `node` names the runtime's `bit32` library, not a script's own binding. */
@@ -444,11 +440,6 @@ export function createStringFindCall(
     : [str, search, tstl.createNumericLiteral(1), tstl.createBooleanLiteral(true)]
 
   return createNamespacedCall("string", "find", args, node)
-}
-
-/** Escapes a string for literal use inside `new RegExp(...)`. */
-export function escapeRegex(s: string): string {
-  return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
 }
 
 // ---------------------------------------------------------------------------

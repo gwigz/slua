@@ -346,12 +346,20 @@ function mapLslType(lslType: string) {
   return LSL_TYPE_MAP[lslType] ?? lslType
 }
 
-function mapListArgType(lslType: string): string {
-  if (lslType === "boolean") {
+function mapArgumentType(arg: {
+  type: string
+  "bool-semantics"?: boolean
+  "slua-type"?: string
+  "asset-semantics"?: boolean
+}) {
+  if (arg["bool-semantics"] && arg.type === "integer") {
     return "boolean"
   }
 
-  return mapLslType(lslType)
+  const type = arg["slua-type"] ? mapType(arg["slua-type"]) : mapLslType(arg.type)
+
+  // An inventory item can be named or given by UUID
+  return arg["asset-semantics"] && type === "string" ? "string | UUID" : type
 }
 
 /**
@@ -704,17 +712,7 @@ function addEventMap(sf: SourceFile, lsl: LSLDefinitions) {
       const params = (ev.arguments ?? []).map((argObj) => {
         const argName = Object.keys(argObj)[0]
         const argDef = argObj[argName]
-        const sluaType = (argDef as any)["slua-type"]
-        const useBool = argDef["bool-semantics"] && argDef.type === "integer"
-        const baseType = useBool
-          ? "boolean"
-          : sluaType
-            ? mapType(sluaType)
-            : mapLslType(argDef.type)
-
-        // An inventory item can be named or given by UUID
-        const tsType =
-          argDef["asset-semantics"] && baseType === "string" ? "string | UUID" : baseType
+        const tsType = mapArgumentType(argDef)
 
         return `${sanitizeParamName(argName)}: ${tsType}`
       })
@@ -1465,17 +1463,7 @@ export function emitAll(
       const params = (fn.arguments ?? []).map((argObj) => {
         const argName = Object.keys(argObj)[0]
         const argDef = argObj[argName]
-        const sluaType = (argDef as any)["slua-type"]
-        const useBool = argDef["bool-semantics"] && argDef.type === "integer"
-        const baseType = useBool
-          ? "boolean"
-          : sluaType
-            ? mapType(sluaType)
-            : mapLslType(argDef.type)
-
-        // An inventory item can be named or given by UUID
-        const tsType =
-          argDef["asset-semantics"] && baseType === "string" ? "string | UUID" : baseType
+        const tsType = mapArgumentType(argDef)
         const paramName = sanitizeParamName(argName)
         const tableType = rulesetTableType(lsl, argDef.ruleset)
 
@@ -1697,7 +1685,7 @@ export function emitAll(
       for (const rule of rules) {
         const namedArgs = rule.args
           .map((a) => {
-            const t = mapListArgType(a.type)
+            const t = mapLslType(a.type)
             const clear = argAcceptsEmptyString(clearable, rule.name, a.name)
 
             return `${toCamelCase(a.name)}: ${clear ? `${t} | ""` : t}`
@@ -1745,7 +1733,7 @@ export function emitAll(
 
             const returns = rule.returns
             const namedReturns = returns
-              .map((a) => `${toCamelCase(a.name)}: ${mapListArgType(a.type)} | undefined`)
+              .map((a) => `${toCamelCase(a.name)}: ${mapLslType(a.type)} | undefined`)
               .join(", ")
 
             lines.push(`  [${rule.name}]: [${namedReturns}]`)
@@ -1857,7 +1845,7 @@ export function emitAll(
         if (subDispatch) {
           const variants = subDispatch.params.map((shape) => {
             const shapeReturns = shape.args
-              .map((a) => `${toCamelCase(a.name)}: ${mapListArgType(a.type)} | undefined`)
+              .map((a) => `${toCamelCase(a.name)}: ${mapLslType(a.type)} | undefined`)
               .join(", ")
 
             return `[type: typeof ${shape.name}, ${shapeReturns}]`
@@ -1885,7 +1873,7 @@ export function emitAll(
             lines.push(`  [${rule.name}]: []`)
           } else {
             const namedReturns = returns
-              .map((a) => `${toCamelCase(a.name)}: ${mapListArgType(a.type)} | undefined`)
+              .map((a) => `${toCamelCase(a.name)}: ${mapLslType(a.type)} | undefined`)
               .join(", ")
 
             lines.push(`  [${rule.name}]: [${namedReturns}]`)
@@ -1966,7 +1954,7 @@ export function emitAll(
           const methodName = constantToMethodName(rule.name, config.prefix)
           const args = rule.args
             .map((a) => {
-              const t = mapListArgType(a.type)
+              const t = mapLslType(a.type)
               const clear = argAcceptsEmptyString(config.clearable, rule.name, a.name)
 
               return `${toCamelCase(a.name)}: ${clear ? `${t} | ""` : t}`
@@ -1981,7 +1969,7 @@ export function emitAll(
           for (const shape of set.subDispatch.params) {
             const shapeName = constantToMethodName(shape.name, config.prefix)
             const args = shape.args
-              .map((a) => `${toCamelCase(a.name)}: ${mapListArgType(a.type)}`)
+              .map((a) => `${toCamelCase(a.name)}: ${mapLslType(a.type)}`)
               .join(", ")
 
             methods.push(`  ${shapeName}(${args}): ${interfaceName}`)
@@ -2037,7 +2025,7 @@ export function emitAll(
           }
 
           const methodName = constantToMethodName(rule.name, config.prefix)
-          const argTypes = rule.args.map((a) => mapListArgType(a.type))
+          const argTypes = rule.args.map((a) => mapLslType(a.type))
           const type = argTypes.length === 1 ? argTypes[0] : `[${argTypes.join(", ")}]`
 
           builderLines.push(`  ${methodName}?: ${type}`)
@@ -2236,11 +2224,6 @@ export function emitBuilderData(typedListParams: TypedListParams): string {
   return lines.join("\n")
 }
 
-/**
- * Emits the global names the minifier must not shadow when renaming locals.
- * Only all-letter names are kept — minified names use a letters-only alphabet,
- * so names with digits or underscores can't collide.
- */
 /**
  * Emit the plugin's ruleset key map: for each ruleset dict type, the camelCase
  * TypeScript key mapped to the snake_case key the SLua runtime reads.

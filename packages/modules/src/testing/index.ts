@@ -584,8 +584,6 @@ const mockCoroutine = {
   },
 
   resume(co: any, ...args: any[]) {
-    co.__lastResumeArgs = args
-
     // Initial spawn resume, actually run the function. Like SLua, an error
     // ends the coroutine and comes back as `false, message`.
     if (co.__fn && co.__status === "suspended") {

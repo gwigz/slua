@@ -80,6 +80,26 @@ export async function fetchHtml(url: string): Promise<string> {
   return res.text()
 }
 
+export async function fetchTable(
+  url: string,
+  landmarks: string[],
+  missing = `Could not find table on ${url}`,
+) {
+  const { load } = await import("cheerio")
+  const $ = load(await fetchHtml(url))
+
+  for (const element of $("table").toArray()) {
+    const table = $(element)
+    const text = table.text()
+
+    if (landmarks.every((marker) => text.includes(marker))) {
+      return { $, table }
+    }
+  }
+
+  throw new Error(missing)
+}
+
 /**
  * Scrape a simple constant-list table (flag | value columns, no args).
  * Used for getter-only functions like llGetObjectDetails and llGetParcelDetails.
@@ -94,29 +114,11 @@ export async function scrapeConstantList(opts: {
   /** Zero-based index of the table column holding the flag description, if any. */
   descCol?: number
 }): Promise<TypedListParamSet[]> {
-  const { load } = await import("cheerio")
-  const html = await fetchHtml(opts.url)
-  const $ = load(html)
-
-  let table: ReturnType<typeof $> | null = null
-
-  $("table").each((_, t) => {
-    const text = $(t).text()
-
-    if (opts.landmarks.every((l) => text.includes(l))) {
-      table = $(t)
-
-      return false
-    }
-  })
-
-  if (!table) {
-    throw new Error(`Could not find table on ${opts.url}`)
-  }
+  const { $, table } = await fetchTable(opts.url, opts.landmarks)
 
   const params: TypedListRule[] = []
 
-  ;(table as ReturnType<typeof $>).find("tr").each((_, row) => {
+  table.find("tr").each((_, row) => {
     const cells = $(row).children("td")
 
     if (cells.length < 2) {

@@ -14,6 +14,7 @@ import { writeFileSync } from "node:fs"
 import { resolve, dirname } from "node:path"
 import { fileURLToPath } from "node:url"
 import { Project, type FunctionDeclaration } from "ts-morph"
+import { type ApiFunction, extractJsDoc, renderFunctionBody } from "./function-docs.js"
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 
@@ -74,66 +75,23 @@ function buildSignature(fn: FunctionDeclaration): string {
   return `function ${name}${typeParamStr}(${params.join(", ")}): ${returnType}`
 }
 
-function extractJsDoc(fn: FunctionDeclaration): { jsdoc: string; deprecated: string | null } {
-  let jsdoc = ""
-  let deprecated: string | null = null
-
-  for (const doc of fn.getJsDocs()) {
-    for (const tag of doc.getTags()) {
-      if (tag.getTagName() === "deprecated") {
-        deprecated = tag.getCommentText()?.trim() || "This function is deprecated."
-      }
-    }
-
-    const comment = doc.getCommentText()?.trim()
-
-    if (comment && !jsdoc) {
-      jsdoc = escapeMdx(comment)
-    }
-  }
-
-  return { jsdoc, deprecated }
-}
-
-interface GlobalFunction {
-  name: string
-  signature: string
-  jsdoc: string
-  deprecated: string | null
-}
-
-function renderFunctions(fns: GlobalFunction[]): string[] {
+function renderFunctions(fns: ApiFunction[]): string[] {
   const lines: string[] = []
 
   for (const fn of fns) {
     lines.push(fn.deprecated ? `### ~~\`${fn.name}\`~~` : `### \`${fn.name}\``)
     lines.push(``)
 
-    if (fn.deprecated) {
-      lines.push(`<Callout type="warn" title="Deprecated">`)
-      lines.push(escapeMdx(fn.deprecated))
-      lines.push(`</Callout>`)
-      lines.push(``)
-    }
-
-    if (fn.jsdoc) {
-      lines.push(fn.jsdoc)
-      lines.push(``)
-    }
-
-    lines.push("```ts")
-    lines.push(fn.signature)
-    lines.push("```")
-    lines.push(``)
+    lines.push(...renderFunctionBody(fn, escapeMdx))
   }
 
   return lines
 }
 
 function generateMdx(
-  luaFns: GlobalFunction[],
-  sluaFns: GlobalFunction[],
-  pluginFns: GlobalFunction[],
+  luaFns: ApiFunction[],
+  sluaFns: ApiFunction[],
+  pluginFns: ApiFunction[],
 ): string {
   const lines: string[] = []
 
@@ -167,9 +125,9 @@ const sourceFile = project.addSourceFileAtPath(TYPES_FILE)
 
 const allFunctions = sourceFile.getFunctions()
 
-const luaFns: GlobalFunction[] = []
-const sluaFns: GlobalFunction[] = []
-const pluginFns: GlobalFunction[] = []
+const luaFns: ApiFunction[] = []
+const sluaFns: ApiFunction[] = []
+const pluginFns: ApiFunction[] = []
 
 for (const fn of allFunctions) {
   const name = fn.getName()
@@ -179,8 +137,7 @@ for (const fn of allFunctions) {
   }
 
   const signature = buildSignature(fn)
-  const { jsdoc, deprecated } = extractJsDoc(fn)
-  const entry: GlobalFunction = { name, signature, jsdoc, deprecated }
+  const entry: ApiFunction = { name, signature, ...extractJsDoc(fn, escapeMdx, "first") }
 
   if (SLUA_GLOBALS.has(name)) {
     sluaFns.push(entry)

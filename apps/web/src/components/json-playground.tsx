@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useRef, useState } from "react"
+import { useRef, useState } from "react"
 import Editor from "@monaco-editor/react"
 import { IconSettings } from "@tabler/icons-react"
 import { PlaygroundTabs } from "~/components/playground-tabs"
@@ -8,9 +8,17 @@ import { Popover, PopoverContent, PopoverTrigger } from "~/components/ui/popover
 import { Toggle } from "~/components/ui/toggle"
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "~/components/ui/tooltip"
 import { beforeMount as monacoBeforeMount } from "~/playground/monaco-setup"
-import { EDITOR_OPTIONS, useMonacoTheme } from "~/playground/shared"
+import { EDITOR_OPTIONS, useDesktop, useMonacoTheme } from "~/playground/shared"
 import { jsonToSlencode } from "~/playground/json-encode"
 import { cn } from "~/lib/cn"
+
+const OPTION_KEYS = {
+  prettyPrint: "slua.json-playground-pretty",
+  tight: "slua.json-playground-tight",
+  detectVectors: "slua.json-playground-detect-vectors",
+  detectQuaternions: "slua.json-playground-detect-quats",
+  detectUuids: "slua.json-playground-detect-uuids",
+}
 
 const DEFAULT_JSON = `{
   "name": "My Object",
@@ -27,48 +35,36 @@ export function JsonPlayground() {
 
   const [initialState] = useState(() => {
     const input = localStorage.getItem("slua.json-playground-input") ?? DEFAULT_JSON
-    const prettyPrint = localStorage.getItem("slua.json-playground-pretty") !== "false"
-    const tight = localStorage.getItem("slua.json-playground-tight") === "true"
-    const detectVectors = localStorage.getItem("slua.json-playground-detect-vectors") !== "false"
-    const detectQuaternions = localStorage.getItem("slua.json-playground-detect-quats") !== "false"
-    const detectUuids = localStorage.getItem("slua.json-playground-detect-uuids") !== "false"
+    const prettyPrint = localStorage.getItem(OPTION_KEYS.prettyPrint) !== "false"
+    const tight = localStorage.getItem(OPTION_KEYS.tight) === "true"
+    const detectVectors = localStorage.getItem(OPTION_KEYS.detectVectors) !== "false"
+    const detectQuaternions = localStorage.getItem(OPTION_KEYS.detectQuaternions) !== "false"
+    const detectUuids = localStorage.getItem(OPTION_KEYS.detectUuids) !== "false"
     const result = jsonToSlencode(
       input,
       { detectVectors, detectQuaternions, detectUuids },
       { prettyPrint, tight },
     )
 
-    return { input, prettyPrint, tight, detectVectors, detectQuaternions, detectUuids, ...result }
+    return {
+      input,
+      options: { prettyPrint, tight, detectVectors, detectQuaternions, detectUuids },
+      ...result,
+    }
   })
 
   const [input, setInput] = useState(initialState.input)
-  const [prettyPrint, setPrettyPrint] = useState(initialState.prettyPrint)
-  const [tight, setTight] = useState(initialState.tight)
-  const [detectVectors, setDetectVectors] = useState(initialState.detectVectors)
-  const [detectQuaternions, setDetectQuaternions] = useState(initialState.detectQuaternions)
-  const [detectUuids, setDetectUuids] = useState(initialState.detectUuids)
+  const [options, setOptions] = useState(initialState.options)
   const [output, setOutput] = useState(initialState.output)
   const [error, setError] = useState<string | null>(initialState.error)
   const [activeTab, setActiveTab] = useState<"input" | "output">("input")
-  const [isDesktop, setIsDesktop] = useState(() => window.matchMedia("(min-width: 640px)").matches)
+  const isDesktop = useDesktop()
 
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
-  useEffect(() => {
-    const mq = window.matchMedia("(min-width: 640px)")
-    const handler = (e: MediaQueryListEvent) => setIsDesktop(e.matches)
-
-    mq.addEventListener("change", handler)
-
-    return () => mq.removeEventListener("change", handler)
-  }, [])
-
-  function encodeNow(
-    currentInput: string,
-    detection: { detectVectors: boolean; detectQuaternions: boolean; detectUuids: boolean },
-    encodeOpts: { prettyPrint: boolean; tight: boolean },
-  ) {
-    const result = jsonToSlencode(currentInput, detection, encodeOpts)
+  function encodeNow(currentInput: string, settings: typeof options) {
+    const { prettyPrint, tight, ...detection } = settings
+    const result = jsonToSlencode(currentInput, detection, { prettyPrint, tight })
 
     setOutput(result.output)
     setError(result.error)
@@ -85,93 +81,21 @@ export function JsonPlayground() {
     }
 
     debounceRef.current = setTimeout(() => {
-      encodeNow(text, { detectVectors, detectQuaternions, detectUuids }, { prettyPrint, tight })
+      encodeNow(text, options)
     }, 300)
   }
 
-  function handlePrettyPrint() {
-    const newVal = !prettyPrint
+  function updateOption(key: keyof typeof options, pressed: boolean) {
+    const next = { ...options, [key]: pressed }
 
-    setPrettyPrint(newVal)
-    localStorage.setItem("slua.json-playground-pretty", String(newVal))
-
-    if (debounceRef.current) {
-      clearTimeout(debounceRef.current)
-    }
-
-    encodeNow(
-      input,
-      { detectVectors, detectQuaternions, detectUuids },
-      { prettyPrint: newVal, tight },
-    )
-  }
-
-  function handleTight() {
-    const newVal = !tight
-
-    setTight(newVal)
-    localStorage.setItem("slua.json-playground-tight", String(newVal))
+    setOptions(next)
+    localStorage.setItem(OPTION_KEYS[key], String(pressed))
 
     if (debounceRef.current) {
       clearTimeout(debounceRef.current)
     }
 
-    encodeNow(
-      input,
-      { detectVectors, detectQuaternions, detectUuids },
-      { prettyPrint, tight: newVal },
-    )
-  }
-
-  function handleDetectVectors() {
-    const newVal = !detectVectors
-
-    setDetectVectors(newVal)
-    localStorage.setItem("slua.json-playground-detect-vectors", String(newVal))
-
-    if (debounceRef.current) {
-      clearTimeout(debounceRef.current)
-    }
-
-    encodeNow(
-      input,
-      { detectVectors: newVal, detectQuaternions, detectUuids },
-      { prettyPrint, tight },
-    )
-  }
-
-  function handleDetectQuaternions() {
-    const newVal = !detectQuaternions
-
-    setDetectQuaternions(newVal)
-    localStorage.setItem("slua.json-playground-detect-quats", String(newVal))
-
-    if (debounceRef.current) {
-      clearTimeout(debounceRef.current)
-    }
-
-    encodeNow(
-      input,
-      { detectVectors, detectQuaternions: newVal, detectUuids },
-      { prettyPrint, tight },
-    )
-  }
-
-  function handleDetectUuids() {
-    const newVal = !detectUuids
-
-    setDetectUuids(newVal)
-    localStorage.setItem("slua.json-playground-detect-uuids", String(newVal))
-
-    if (debounceRef.current) {
-      clearTimeout(debounceRef.current)
-    }
-
-    encodeNow(
-      input,
-      { detectVectors, detectQuaternions, detectUuids: newVal },
-      { prettyPrint, tight },
-    )
+    encodeNow(input, next)
   }
 
   return (
@@ -194,25 +118,37 @@ export function JsonPlayground() {
               <div className="flex flex-col gap-2">
                 <p className="text-xs font-medium text-fd-muted-foreground mb-1">Output</p>
                 <div className="flex flex-wrap gap-1.5">
-                  <Toggle pressed={prettyPrint} onPressedChange={() => handlePrettyPrint()}>
+                  <Toggle
+                    pressed={options.prettyPrint}
+                    onPressedChange={(pressed) => updateOption("prettyPrint", pressed)}
+                  >
                     Pretty
                   </Toggle>
-                  <Toggle pressed={tight} onPressedChange={() => handleTight()}>
+                  <Toggle
+                    pressed={options.tight}
+                    onPressedChange={(pressed) => updateOption("tight", pressed)}
+                  >
                     Tight
                   </Toggle>
                 </div>
                 <p className="text-xs font-medium text-fd-muted-foreground mt-1 mb-1">Detection</p>
                 <div className="flex flex-wrap gap-1.5">
-                  <Toggle pressed={detectVectors} onPressedChange={() => handleDetectVectors()}>
+                  <Toggle
+                    pressed={options.detectVectors}
+                    onPressedChange={(pressed) => updateOption("detectVectors", pressed)}
+                  >
                     Vectors
                   </Toggle>
                   <Toggle
-                    pressed={detectQuaternions}
-                    onPressedChange={() => handleDetectQuaternions()}
+                    pressed={options.detectQuaternions}
+                    onPressedChange={(pressed) => updateOption("detectQuaternions", pressed)}
                   >
                     Quats
                   </Toggle>
-                  <Toggle pressed={detectUuids} onPressedChange={() => handleDetectUuids()}>
+                  <Toggle
+                    pressed={options.detectUuids}
+                    onPressedChange={(pressed) => updateOption("detectUuids", pressed)}
+                  >
                     UUIDs
                   </Toggle>
                 </div>

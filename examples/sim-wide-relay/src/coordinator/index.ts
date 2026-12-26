@@ -47,14 +47,10 @@ function rezBatched(count: number) {
   let remaining = count
 
   function rezBatch() {
-    const startString = `${config.PRIVATE_CHANNEL}|${config.SIGN_NONCE}|${config.SIGN_WINDOW}`
     const batch = math.min(config.REZ_BATCH_SIZE, remaining)
 
     for (const _ of $range(1, batch)) {
-      $rezObjectWithParams(config.LISTENER_OBJECT)
-        .pos(pos, 0, 0)
-        .rot(rot, 0)
-        .paramString(startString)
+      $rezObjectWithParams(config.LISTENER_OBJECT).pos(pos, 0, 0).rot(rot, 0)
     }
 
     remaining -= batch

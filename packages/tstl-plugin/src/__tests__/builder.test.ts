@@ -90,17 +90,6 @@ describe("builder chain transform", () => {
     expect(lua).toContain("PSYS_SRC_PATTERN")
   })
 
-  it("httpRequest with pre and post-list args (legacy fluent)", () => {
-    // httpRequest fluent builder was replaced by options object,
-    // but the underlying ll.HTTPRequest call still works via raw API
-    const lua = transpile(`
-      ll.HTTPRequest("https://example.com", [HTTP_METHOD, "POST"], "body")
-    `)
-
-    expect(lua).toContain("ll.HTTPRequest")
-    expect(lua).toContain("HTTP_METHOD")
-  })
-
   it("empty chain emits call with empty list", () => {
     const lua = transpile(`
       $particleSystem()

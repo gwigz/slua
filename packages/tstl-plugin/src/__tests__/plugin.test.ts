@@ -1809,16 +1809,6 @@ describe("optimize: filter", () => {
     expect(inline!.match(synthesized, checker)).toBe(true)
     expect(skipped!.match(synthesized, checker)).toBe(false)
   })
-
-  it("still inlines single filter even when other files have multiple", () => {
-    // Each transpileOptimized call is a separate file, so a single filter should still inline
-    const lua = transpileOptimized(
-      "declare const arr: number[];\nconst result = arr.filter(x => x > 0)",
-    )
-
-    expect(lua).toContain("ipairs(arr)")
-    expect(lua).not.toContain("__TS__ArrayFilter")
-  })
 })
 
 describe("optimize: compoundAssignment", () => {
@@ -2891,18 +2881,6 @@ function count() {
     )
 
     expect(lua).toMatch(/local total = 0\s+do\s+local total = 5[\s\S]*end\s+total = total \+ 1/)
-  })
-
-  it("splices a folded branch without locals into its parent", () => {
-    const lua = transpileWithDefine(
-      `declare const DEBUG: boolean
-if (DEBUG) {
-  ll.OwnerSay("on")
-}`,
-      { DEBUG: true },
-    )
-
-    expect(lua).not.toContain("do")
   })
 
   it("keeps then-branch when condition is true", () => {

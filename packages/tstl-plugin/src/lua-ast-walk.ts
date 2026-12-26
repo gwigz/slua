@@ -530,12 +530,12 @@ export function containsIdentifier(node: lua.Node, name: string): boolean {
   }
 
   if (lua.isFunctionExpression(node)) {
-    return node.body.statements.some((s) => containsIdentifierInStatement(s, name))
+    return node.body.statements.some((s) => containsIdentifier(s, name))
   }
 
   // Walk statements
   if (lua.isDoStatement(node)) {
-    return node.statements.some((s) => containsIdentifierInStatement(s, name))
+    return node.statements.some((s) => containsIdentifier(s, name))
   }
 
   if (lua.isVariableDeclarationStatement(node)) {
@@ -557,7 +557,7 @@ export function containsIdentifier(node: lua.Node, name: string): boolean {
       return true
     }
 
-    if (node.ifBlock.statements.some((s) => containsIdentifierInStatement(s, name))) {
+    if (node.ifBlock.statements.some((s) => containsIdentifier(s, name))) {
       return true
     }
 
@@ -566,7 +566,7 @@ export function containsIdentifier(node: lua.Node, name: string): boolean {
         return containsIdentifier(node.elseBlock, name)
       }
 
-      return node.elseBlock.statements.some((s) => containsIdentifierInStatement(s, name))
+      return node.elseBlock.statements.some((s) => containsIdentifier(s, name))
     }
 
     return false
@@ -587,7 +587,7 @@ export function containsIdentifier(node: lua.Node, name: string): boolean {
         containsIdentifier(node.controlVariableInitializer, name) ||
         containsIdentifier(node.limitExpression, name) ||
         (node.stepExpression ? containsIdentifier(node.stepExpression, name) : false) ||
-        node.body.statements.some((s) => containsIdentifierInStatement(s, name))
+        node.body.statements.some((s) => containsIdentifier(s, name))
       )
     }
 
@@ -595,20 +595,16 @@ export function containsIdentifier(node: lua.Node, name: string): boolean {
       return (
         node.names.some((n) => n.text === name) ||
         node.expressions.some((e) => containsIdentifier(e, name)) ||
-        node.body.statements.some((s) => containsIdentifierInStatement(s, name))
+        node.body.statements.some((s) => containsIdentifier(s, name))
       )
     }
 
     // While / Repeat
     return (
       containsIdentifier((node as lua.WhileStatement | lua.RepeatStatement).condition, name) ||
-      node.body.statements.some((s) => containsIdentifierInStatement(s, name))
+      node.body.statements.some((s) => containsIdentifier(s, name))
     )
   }
 
   return false
-}
-
-function containsIdentifierInStatement(stmt: lua.Statement, name: string): boolean {
-  return containsIdentifier(stmt, name)
 }

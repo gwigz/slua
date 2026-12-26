@@ -1,7 +1,7 @@
 import type { ProjectOptions } from "../prompts.js"
 import { formatJson, sortKeys } from "../utils.js"
 import { VERSIONS } from "./versions.js"
-import { GITIGNORE, EDITORCONFIG, VSCODE_SETTINGS, VSCODE_EXTENSIONS } from "./common.js"
+import { addEditorFiles, templateCompilerOptions, templateDependencies } from "./common.js"
 import {
   mainTsContent,
   buildTsContent,
@@ -20,36 +20,9 @@ export function generateMultiTemplate(options: ProjectOptions): Record<string, s
 
   // package.json
 
-  const devDependencies: Record<string, string> = {
-    "@gwigz/slua-tstl-plugin": VERSIONS["@gwigz/slua-tstl-plugin"],
-    "@gwigz/slua-types": VERSIONS["@gwigz/slua-types"],
-    "@gwigz/slua-viewer-client": VERSIONS["@gwigz/slua-viewer-client"],
-    "@gwigz/tstl-bundle-flatten": VERSIONS["@gwigz/tstl-bundle-flatten"],
-    "@typescript-to-lua/language-extensions": VERSIONS["@typescript-to-lua/language-extensions"],
-    "@types/node": VERSIONS["@types/node"],
-    "darklua-wasm": VERSIONS["darklua-wasm"],
-    typescript: VERSIONS["typescript"],
-    "typescript-to-lua": VERSIONS["typescript-to-lua"],
-  }
+  const devDependencies = templateDependencies(extras)
 
-  if (extras.jsx) {
-    devDependencies["@gwigz/jsx-inline"] = VERSIONS["@gwigz/jsx-inline"]
-  }
-
-  if (extras.stylua) {
-    devDependencies["@johnnymorganz/stylua-bin"] = VERSIONS["@johnnymorganz/stylua-bin"]
-  }
-
-  if (extras.linting) {
-    devDependencies["@gwigz/slua-oxlint-config"] = VERSIONS["@gwigz/slua-oxlint-config"]
-    devDependencies["oxlint"] = VERSIONS["oxlint"]
-    devDependencies["oxlint-plugin-eslint"] = VERSIONS["oxlint-plugin-eslint"]
-    devDependencies["oxlint-tsgolint"] = VERSIONS["oxlint-tsgolint"]
-  }
-
-  if (extras.formatting) {
-    devDependencies["oxfmt"] = VERSIONS["oxfmt"]
-  }
+  devDependencies["@types/node"] = VERSIONS["@types/node"]
 
   if (!isBun) {
     devDependencies["tsx"] = VERSIONS["tsx"]
@@ -87,27 +60,7 @@ export function generateMultiTemplate(options: ProjectOptions): Record<string, s
 
   // tsconfig.json
 
-  const compilerOptions: Record<string, unknown> = {
-    target: "ESNext",
-    module: "ESNext",
-    moduleResolution: "bundler",
-    strict: true,
-    moduleDetection: "force",
-    skipLibCheck: true,
-    // Lets @gwigz/slua-viewer-client report compile errors against these
-    // sources rather than the generated Lua
-    sourceMap: true,
-    lib: ["ESNext"],
-    types: ["@typescript-to-lua/language-extensions", "@gwigz/slua-types"],
-    rootDir: "src",
-    outDir: "dist",
-  }
-
-  if (extras.jsx) {
-    compilerOptions.jsx = "react"
-    compilerOptions.jsxFactory = "h"
-    compilerOptions.jsxFragmentFactory = "Fragment"
-  }
+  const compilerOptions = templateCompilerOptions(extras, "src")
 
   const includes: string[] = ["src"]
 
@@ -159,16 +112,7 @@ export function generateMultiTemplate(options: ProjectOptions): Record<string, s
     files[".oxfmtrc.json"] = oxfmtrcContent()
   }
 
-  // Common files
-
-  files[".vscode/settings.json"] = VSCODE_SETTINGS
-
-  if (extras.linting || extras.formatting) {
-    files[".vscode/extensions.json"] = VSCODE_EXTENSIONS
-  }
-
-  files[".gitignore"] = GITIGNORE
-  files[".editorconfig"] = EDITORCONFIG
+  addEditorFiles(files, extras)
 
   return files
 }

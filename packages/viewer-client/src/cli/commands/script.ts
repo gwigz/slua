@@ -9,9 +9,9 @@ import type { ViewerClient } from "../../client.js"
 import type { Command } from "../args.js"
 import type { Reporter } from "../output.js"
 
-export async function resetCommand(
+export async function scriptCommand(
   client: ViewerClient,
-  command: Extract<Command, { name: "reset" }>,
+  command: Extract<Command, { name: "reset" | "set-running" }>,
   reporter: Reporter,
   publish: PublishOptions = {},
 ): Promise<number> {
@@ -24,10 +24,13 @@ export async function resetCommand(
       attempt === 0 ? publish : withoutWait(publish),
     )
 
-    return {
-      target: found,
-      response: await client.resetScript({ primId: found.primId, itemId: found.itemId }),
-    }
+    const item = { primId: found.primId, itemId: found.itemId }
+    const result =
+      command.name === "reset"
+        ? await client.resetScript(item)
+        : await client.setScriptRunning({ ...item, running: command.running })
+
+    return { target: found, response: result }
   })
 
   reporter.data({
@@ -36,62 +39,19 @@ export async function resetCommand(
     primId: target.primId,
     itemId: target.itemId,
     item: target.item.name,
+    ...(command.name === "set-running" ? { running: command.running } : {}),
     message: response?.message,
   })
 
   if (!response?.success) {
-    reporter.error(`reset failed: ${response?.message ?? "unknown error"}`)
+    reporter.error(`${command.name} failed: ${response?.message ?? "unknown error"}`)
 
     return 1
   }
 
-  reporter.note(`reset ${displayName(target.item)}`)
+  const verb = command.name === "reset" ? "reset" : command.running ? "started" : "stopped"
 
-  return 0
-}
-
-export async function setRunningCommand(
-  client: ViewerClient,
-  command: Extract<Command, { name: "set-running" }>,
-  reporter: Reporter,
-  publish: PublishOptions = {},
-): Promise<number> {
-  // Only the first lookup waits on the publish button: a stale-listing retry is
-  // for an inventory that settles in milliseconds, not for an absent object.
-  const { target, response } = await withStaleRetry(async (attempt) => {
-    const found = await resolveItem(
-      client,
-      command.ref,
-      attempt === 0 ? publish : withoutWait(publish),
-    )
-
-    return {
-      target: found,
-      response: await client.setScriptRunning({
-        primId: found.primId,
-        itemId: found.itemId,
-        running: command.running,
-      }),
-    }
-  })
-
-  reporter.data({
-    ok: response?.success === true,
-    objectId: target.object.objectId,
-    primId: target.primId,
-    itemId: target.itemId,
-    item: target.item.name,
-    running: command.running,
-    message: response?.message,
-  })
-
-  if (!response?.success) {
-    reporter.error(`set-running failed: ${response?.message ?? "unknown error"}`)
-
-    return 1
-  }
-
-  reporter.note(`${command.running ? "started" : "stopped"} ${displayName(target.item)}`)
+  reporter.note(`${verb} ${displayName(target.item)}`)
 
   return 0
 }

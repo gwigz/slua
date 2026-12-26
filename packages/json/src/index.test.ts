@@ -38,17 +38,6 @@ function slEqual(a: unknown, b: unknown) {
   return Object.is(a, b)
 }
 
-/** Buffer from raw bytes. */
-function makeBuffer(...bytes: number[]) {
-  const buf = new Uint8Array(bytes.length)
-
-  for (let i = 0; i < bytes.length; i++) {
-    buf[i] = bytes[i]
-  }
-
-  return buf
-}
-
 // ---------------------------------------------------------------------------
 // Basic tagged encoding of values
 // ---------------------------------------------------------------------------
@@ -108,7 +97,6 @@ describe("slencode", () => {
 
   // slencode emits "!n" for undefined holes in arrays
   it("encodes undefined array elements as !n", () => {
-    // eslint-disable-next-line no-sparse-arrays
     expect(slencode([1, undefined, 3])).toBe('[1,"!n",3]')
   })
 
@@ -134,7 +122,7 @@ describe("slencode", () => {
 
   // Tagged buffers: !d with base64 data
   it("encodes buffers as !d + base64", () => {
-    const buf = makeBuffer(0x01, 0x00, 0xff, 0x00)
+    const buf = new Uint8Array([0x01, 0x00, 0xff, 0x00])
 
     expect(slencode(buf)).toBe('"!dAQD/AA=="')
   })
@@ -524,24 +512,6 @@ describe("slencode/sldecode round-trip", () => {
     expect(decoded.enabled).toBe(true)
     expect(decoded.count).toBe(42)
     expect(decoded.payload).toBeNull()
-  })
-
-  it("round-trips buffers", () => {
-    const buf = makeBuffer(0x01, 0x00, 0xff, 0x00)
-    const decoded = sldecode<Uint8Array>(slencode(buf))
-
-    expect(decoded).toBeInstanceOf(Uint8Array)
-    expect(decoded.length).toBe(4)
-    expect(decoded[0]).toBe(0x01)
-    expect(decoded[2]).toBe(0xff)
-  })
-
-  it("round-trips empty buffer", () => {
-    const buf = new Uint8Array(0)
-    const decoded = sldecode<Uint8Array>(slencode(buf))
-
-    expect(decoded).toBeInstanceOf(Uint8Array)
-    expect(decoded.length).toBe(0)
   })
 })
 

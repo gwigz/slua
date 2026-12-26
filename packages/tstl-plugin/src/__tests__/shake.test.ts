@@ -221,20 +221,14 @@ describe("end-to-end: shakeModules + stripDeadExports", () => {
       tsconfig: resolve(FIXTURES, "tsconfig.shake.json"),
     })
 
-    // Get the math module file and its surviving exports
     const mathFile = [...result.survivingExports.keys()].find((f) => f.includes("modules/math"))!
     const surviving = result.survivingExports.get(mathFile)!
 
-    // Read original source and strip dead exports
     const originalSource = readFileSync(mathFile, "utf-8")
     const stripped = stripDeadExports(originalSource, surviving)
 
-    // add should survive
     expect(stripped).toContain("function add")
-    // multiply and subtract should be removed
     expect(stripped).not.toContain("function multiply")
     expect(stripped).not.toContain("function subtract")
-    // The import of double (used only by multiply) should still be there
-    // (imports are always preserved, harmless for TSTL)
   })
 })

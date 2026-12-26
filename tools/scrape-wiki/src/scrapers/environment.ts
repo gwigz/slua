@@ -1,4 +1,4 @@
-import { fetchHtml, parseRawParams, cleanDescription } from "../parse-params.js"
+import { fetchTable, parseRawParams, cleanDescription } from "../parse-params.js"
 import type { TypedListParamSet, TypedListRule } from "../types.js"
 
 const PREFIX_PATTERNS = ["SKY_", "WATER_", "ENVIRONMENT_DAYINFO"]
@@ -9,29 +9,15 @@ const PREFIX_PATTERNS = ["SKY_", "WATER_", "ENVIRONMENT_DAYINFO"]
  * Table format: constant | value | return values (as comma-separated typed params)
  */
 export async function scrapeEnvironment(): Promise<TypedListParamSet[]> {
-  const { load } = await import("cheerio")
-  const html = await fetchHtml("https://wiki.secondlife.com/wiki/LlGetEnvironment")
-  const $ = load(html)
-
-  let table: ReturnType<typeof $> | null = null
-
-  $("table").each((_, t) => {
-    const text = $(t).text()
-
-    if (text.includes("SKY_AMBIENT") && text.includes("WATER_FOG") && text.includes("SKY_CLOUDS")) {
-      table = $(t)
-
-      return false
-    }
-  })
-
-  if (!table) {
-    throw new Error("Could not find environment params table on wiki page")
-  }
+  const { $, table } = await fetchTable(
+    "https://wiki.secondlife.com/wiki/LlGetEnvironment",
+    ["SKY_AMBIENT", "WATER_FOG", "SKY_CLOUDS"],
+    "Could not find environment params table on wiki page",
+  )
 
   const params: TypedListRule[] = []
 
-  ;(table as ReturnType<typeof $>).find("tr").each((_, row) => {
+  table.find("tr").each((_, row) => {
     const cells = $(row).children("td")
 
     if (cells.length < 3) {

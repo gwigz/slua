@@ -28,7 +28,7 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "~/comp
 import { PlaygroundTabs } from "~/components/playground-tabs"
 import { beforeMount as monacoBeforeMount } from "~/playground/monaco-setup"
 import { WORKER_VERSION } from "~/playground/generated/worker-version"
-import { EDITOR_OPTIONS, useMonacoTheme } from "~/playground/shared"
+import { EDITOR_OPTIONS, useDesktop, useMonacoTheme } from "~/playground/shared"
 import { DEFAULT_OPTIMIZE, OPTIMIZE_OPTIONS } from "~/playground/optimize-options"
 import { encodeShared, decodeShared } from "~/playground/share"
 import type { WorkerDiagnostic, WorkerRequest, WorkerResponse } from "~/playground/types"
@@ -142,21 +142,12 @@ export default function Playground() {
   const [globalErrors, setGlobalErrors] = useState<WorkerDiagnostic[]>([])
   const [resetOpen, setResetOpen] = useState(false)
   const [activeTab, setActiveTab] = useState<"typescript" | "lua">("typescript")
-  const [isDesktop, setIsDesktop] = useState(() => window.matchMedia("(min-width: 640px)").matches)
+  const isDesktop = useDesktop()
   const workerRef = useRef<Worker | null>(null)
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const editorRef = useRef<Parameters<OnMount>[0] | null>(null)
   const optimizeRef = useRef(optimize)
   const didMountRef = useRef(false)
-
-  useEffect(() => {
-    const mq = window.matchMedia("(min-width: 640px)")
-    const handler = (e: MediaQueryListEvent) => setIsDesktop(e.matches)
-
-    mq.addEventListener("change", handler)
-
-    return () => mq.removeEventListener("change", handler)
-  }, [])
 
   useEffect(() => {
     const handleError = (event: ErrorEvent) => {

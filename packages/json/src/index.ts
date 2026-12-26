@@ -544,28 +544,28 @@ function parseInteger(payload: string, original: string) {
   return match[1] === "-" ? -magnitude : magnitude
 }
 
+function parseComponents(payload: string, original: string, kind: "vector" | "quaternion") {
+  const bracketed = payload[0] === "<"
+
+  if (bracketed && payload[payload.length - 1] !== ">") {
+    throw new Error(`malformed tagged ${kind}: ${original}`)
+  }
+
+  const components = (bracketed ? payload.slice(1, -1) : payload).split(",")
+
+  if (components.length !== (kind === "vector" ? 3 : 4)) {
+    throw new Error(`malformed tagged ${kind}: ${original}`)
+  }
+
+  return components
+}
+
 function parseVector(payload: string, original: string, codec: ResolvedCodec) {
   if (payload.length === 0) {
     return codec.vector.create(0, 0, 0)
   }
 
-  let components: string[]
-
-  if (payload[0] === "<") {
-    // Normal format: <x,y,z>
-    if (payload[payload.length - 1] !== ">") {
-      throw new Error(`malformed tagged vector: ${original}`)
-    }
-
-    components = payload.slice(1, -1).split(",")
-  } else {
-    // Tight format: x,y,z
-    components = payload.split(",")
-  }
-
-  if (components.length !== 3) {
-    throw new Error(`malformed tagged vector: ${original}`)
-  }
+  const components = parseComponents(payload, original, "vector")
 
   return codec.vector.create(
     parseComponentNumber(components[0]),
@@ -579,21 +579,7 @@ function parseQuaternion(payload: string, original: string, codec: ResolvedCodec
     return codec.quaternion.create(0, 0, 0, 1)
   }
 
-  let components: string[]
-
-  if (payload[0] === "<") {
-    if (payload[payload.length - 1] !== ">") {
-      throw new Error(`malformed tagged quaternion: ${original}`)
-    }
-
-    components = payload.slice(1, -1).split(",")
-  } else {
-    components = payload.split(",")
-  }
-
-  if (components.length !== 4) {
-    throw new Error(`malformed tagged quaternion: ${original}`)
-  }
+  const components = parseComponents(payload, original, "quaternion")
 
   return codec.quaternion.create(
     parseComponentNumber(components[0]),

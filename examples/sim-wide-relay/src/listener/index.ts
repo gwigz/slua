@@ -13,7 +13,7 @@
  */
 
 import { NOTECARD_NAME, config } from "./constants"
-import { loadConfig, onConfigChanged } from "@gwigz/slua-modules/config"
+import { listenWithConfig } from "../listen-with-config"
 import { commandChannel, sign, verify } from "../shared"
 
 // State
@@ -300,23 +300,4 @@ function handleRelayedMessage(text: string) {
   })
 }
 
-loadConfig(NOTECARD_NAME, { config }, (ok, error) => {
-  if (!ok) {
-    print(`Config load failed: ${error}`)
-
-    return
-  }
-
-  startListening()
-
-  onConfigChanged(NOTECARD_NAME, { config }, (ok, error) => {
-    if (!ok) {
-      print(`Config reload failed: ${error}`)
-
-      return
-    }
-
-    ll.Say(DEBUG_CHANNEL, "Settings notecard changed, re-registering listener...")
-    startListening()
-  })
-})
+listenWithConfig(NOTECARD_NAME, config, startListening)

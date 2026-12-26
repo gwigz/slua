@@ -9,8 +9,7 @@
     "directory": "packages/types"
   },
   "files": [
-    "index.d.ts",
-    "modules"
+    "index.d.ts"
   ],
   "types": "index.d.ts",
   "publishConfig": {

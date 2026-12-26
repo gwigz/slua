@@ -24,7 +24,6 @@ interface Weather {
 
 // State
 
-/** Enum for request lifecycle */
 enum RequestState {
   Idle,
   Pending,
@@ -48,7 +47,6 @@ function setFloatText(text: string, color: Vector, alpha: number) {
 }
 
 function updateHoverText() {
-  /** Switch on state for display */
   switch (state) {
     case RequestState.Pending:
       setFloatText("Fetching weather...", new Vector(1, 1, 0), 0.8)
@@ -69,10 +67,6 @@ function updateHoverText() {
 
 // HTTP request
 
-function makeGetRequest(url: string) {
-  return ll.HTTPRequest(url, [HTTP_METHOD, "GET", HTTP_MIMETYPE, "text/plain"], "")
-}
-
 function fetchWeather() {
   if (state === RequestState.Pending) {
     return
@@ -81,7 +75,7 @@ function fetchWeather() {
   const url = `${apiUrl}/${location}?format=${format}&u`
 
   state = RequestState.Pending
-  pendingRequest = makeGetRequest(url)
+  pendingRequest = ll.HTTPRequest(url, [HTTP_METHOD, "GET", HTTP_MIMETYPE, "text/plain"], "")
 
   updateHoverText()
 }
@@ -129,7 +123,6 @@ LLEvents.on("http_response", (requestId, status, _metadata, body) => {
 })
 
 LLEvents.on("listen", (_channel, _name, _id, message) => {
-  /** Switch on chat commands */
   switch (message) {
     case "weather":
       fetchWeather()

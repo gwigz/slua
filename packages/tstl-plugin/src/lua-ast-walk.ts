@@ -5,11 +5,26 @@ export type BlockVisitor = (statements: lua.Statement[]) => void
 /** Called before an expression's children are walked, so it can replace them. */
 export type ExpressionVisitor = (expr: lua.Expression) => void
 
+type IdentifierCallback = (id: lua.Identifier) => void
+
 interface Visitor {
   block?: BlockVisitor
   expression?: ExpressionVisitor
+  /** Includes bindings and method names, which are not visited as expressions. */
+  identifier?: IdentifierCallback
   /** Stay out of function expression bodies, which belong to other statements. */
   skipFunctionBodies?: boolean
+}
+
+function visitBindings(
+  ids: lua.Identifier[] | undefined,
+  cb: IdentifierCallback | undefined,
+): void {
+  if (cb && ids) {
+    for (const id of ids) {
+      cb(id)
+    }
+  }
 }
 
 export function walkExpression(expr: lua.Expression, visitor: Visitor): void {
@@ -23,7 +38,10 @@ export function walkExpression(expr: lua.Expression, visitor: Visitor): void {
     case lua.SyntaxKind.ArgKeyword:
     case lua.SyntaxKind.TrueKeyword:
     case lua.SyntaxKind.FalseKeyword:
+      break
+
     case lua.SyntaxKind.Identifier:
+      visitor.identifier?.(expr as lua.Identifier)
       break
 
     case lua.SyntaxKind.BinaryExpression: {
@@ -66,6 +84,7 @@ export function walkExpression(expr: lua.Expression, visitor: Visitor): void {
       const mc = expr as lua.MethodCallExpression
 
       walkExpression(mc.prefixExpression, visitor)
+      visitor.identifier?.(mc.name)
 
       for (const p of mc.params) {
         walkExpression(p, visitor)
@@ -94,6 +113,8 @@ export function walkExpression(expr: lua.Expression, visitor: Visitor): void {
     case lua.SyntaxKind.FunctionExpression: {
       const fn = expr as lua.FunctionExpression
 
+      visitBindings(fn.params, visitor.identifier)
+
       if (!visitor.skipFunctionBodies) {
         walkBlock(fn.body, visitor)
       }
@@ -121,6 +142,8 @@ function walkStatement(stmt: lua.Statement, visitor: Visitor): void {
 
     case lua.SyntaxKind.VariableDeclarationStatement: {
       const vds = stmt as lua.VariableDeclarationStatement
+
+      visitBindings(vds.left, visitor.identifier)
 
       if (vds.right) {
         for (const r of vds.right) {
@@ -178,6 +201,7 @@ function walkStatement(stmt: lua.Statement, visitor: Visitor): void {
     case lua.SyntaxKind.ForStatement: {
       const fs = stmt as lua.ForStatement
 
+      visitor.identifier?.(fs.controlVariable)
       walkExpression(fs.controlVariableInitializer, visitor)
       walkExpression(fs.limitExpression, visitor)
 
@@ -191,6 +215,8 @@ function walkStatement(stmt: lua.Statement, visitor: Visitor): void {
 
     case lua.SyntaxKind.ForInStatement: {
       const fis = stmt as lua.ForInStatement
+
+      visitBindings(fis.names, visitor.identifier)
 
       for (const e of fis.expressions) {
         walkExpression(e, visitor)
@@ -236,238 +262,9 @@ export function walkExpressions(file: lua.File, visitor: ExpressionVisitor): voi
   walkBlock(file, { expression: visitor })
 }
 
-type IdentifierCallback = (id: lua.Identifier) => void
-
-function walkExpressionIds(expr: lua.Expression, cb: IdentifierCallback): void {
-  switch (expr.kind) {
-    case lua.SyntaxKind.Identifier:
-      cb(expr as lua.Identifier)
-      break
-
-    case lua.SyntaxKind.StringLiteral:
-    case lua.SyntaxKind.NumericLiteral:
-    case lua.SyntaxKind.NilKeyword:
-    case lua.SyntaxKind.DotsKeyword:
-    case lua.SyntaxKind.ArgKeyword:
-    case lua.SyntaxKind.TrueKeyword:
-    case lua.SyntaxKind.FalseKeyword:
-      break
-
-    case lua.SyntaxKind.BinaryExpression: {
-      const bin = expr as lua.BinaryExpression
-
-      walkExpressionIds(bin.left, cb)
-      walkExpressionIds(bin.right, cb)
-      break
-    }
-
-    case lua.SyntaxKind.UnaryExpression:
-      walkExpressionIds((expr as lua.UnaryExpression).operand, cb)
-      break
-
-    case lua.SyntaxKind.ParenthesizedExpression:
-      walkExpressionIds((expr as lua.ParenthesizedExpression).expression, cb)
-      break
-
-    case lua.SyntaxKind.ConditionalExpression: {
-      const cond = expr as lua.ConditionalExpression
-
-      walkExpressionIds(cond.condition, cb)
-      walkExpressionIds(cond.whenTrue, cb)
-      walkExpressionIds(cond.whenFalse, cb)
-      break
-    }
-
-    case lua.SyntaxKind.CallExpression: {
-      const call = expr as lua.CallExpression
-
-      walkExpressionIds(call.expression, cb)
-
-      for (const p of call.params) {
-        walkExpressionIds(p, cb)
-      }
-      break
-    }
-
-    case lua.SyntaxKind.MethodCallExpression: {
-      const mc = expr as lua.MethodCallExpression
-
-      walkExpressionIds(mc.prefixExpression, cb)
-      walkExpressionIds(mc.name, cb)
-
-      for (const p of mc.params) {
-        walkExpressionIds(p, cb)
-      }
-      break
-    }
-
-    case lua.SyntaxKind.TableIndexExpression: {
-      const ti = expr as lua.TableIndexExpression
-
-      walkExpressionIds(ti.table, cb)
-      walkExpressionIds(ti.index, cb)
-      break
-    }
-
-    case lua.SyntaxKind.TableExpression:
-      for (const f of (expr as lua.TableExpression).fields) {
-        walkExpressionIds(f.value, cb)
-
-        if (f.key) {
-          walkExpressionIds(f.key, cb)
-        }
-      }
-      break
-
-    case lua.SyntaxKind.FunctionExpression: {
-      const fn = expr as lua.FunctionExpression
-
-      if (fn.params) {
-        for (const p of fn.params) {
-          cb(p)
-        }
-      }
-
-      walkBlockIds(fn.body, cb)
-      break
-    }
-
-    case lua.SyntaxKind.TableFieldExpression: {
-      const tf = expr as lua.TableFieldExpression
-
-      walkExpressionIds(tf.value, cb)
-
-      if (tf.key) {
-        walkExpressionIds(tf.key, cb)
-      }
-      break
-    }
-  }
-}
-
-function walkStatementIds(stmt: lua.Statement, cb: IdentifierCallback): void {
-  switch (stmt.kind) {
-    case lua.SyntaxKind.DoStatement:
-      walkBlockIds(stmt as lua.DoStatement, cb)
-      break
-
-    case lua.SyntaxKind.VariableDeclarationStatement: {
-      const vds = stmt as lua.VariableDeclarationStatement
-
-      for (const l of vds.left) {
-        cb(l)
-      }
-
-      if (vds.right) {
-        for (const r of vds.right) {
-          walkExpressionIds(r, cb)
-        }
-      }
-      break
-    }
-
-    case lua.SyntaxKind.AssignmentStatement: {
-      const as_ = stmt as lua.AssignmentStatement
-
-      for (const l of as_.left) {
-        walkExpressionIds(l, cb)
-      }
-
-      for (const r of as_.right) {
-        walkExpressionIds(r, cb)
-      }
-      break
-    }
-
-    case lua.SyntaxKind.IfStatement: {
-      const is_ = stmt as lua.IfStatement
-
-      walkExpressionIds(is_.condition, cb)
-      walkBlockIds(is_.ifBlock, cb)
-
-      if (is_.elseBlock) {
-        if (lua.isIfStatement(is_.elseBlock)) {
-          walkStatementIds(is_.elseBlock, cb)
-        } else {
-          walkBlockIds(is_.elseBlock, cb)
-        }
-      }
-      break
-    }
-
-    case lua.SyntaxKind.WhileStatement: {
-      const ws = stmt as lua.WhileStatement
-
-      walkExpressionIds(ws.condition, cb)
-      walkBlockIds(ws.body, cb)
-      break
-    }
-
-    case lua.SyntaxKind.RepeatStatement: {
-      const rs = stmt as lua.RepeatStatement
-
-      walkExpressionIds(rs.condition, cb)
-      walkBlockIds(rs.body, cb)
-      break
-    }
-
-    case lua.SyntaxKind.ForStatement: {
-      const fs = stmt as lua.ForStatement
-
-      cb(fs.controlVariable)
-      walkExpressionIds(fs.controlVariableInitializer, cb)
-      walkExpressionIds(fs.limitExpression, cb)
-
-      if (fs.stepExpression) {
-        walkExpressionIds(fs.stepExpression, cb)
-      }
-
-      walkBlockIds(fs.body, cb)
-      break
-    }
-
-    case lua.SyntaxKind.ForInStatement: {
-      const fis = stmt as lua.ForInStatement
-
-      for (const n of fis.names) {
-        cb(n)
-      }
-
-      for (const e of fis.expressions) {
-        walkExpressionIds(e, cb)
-      }
-
-      walkBlockIds(fis.body, cb)
-      break
-    }
-
-    case lua.SyntaxKind.ReturnStatement:
-      for (const e of (stmt as lua.ReturnStatement).expressions) {
-        walkExpressionIds(e, cb)
-      }
-      break
-
-    case lua.SyntaxKind.ExpressionStatement:
-      walkExpressionIds((stmt as lua.ExpressionStatement).expression, cb)
-      break
-
-    case lua.SyntaxKind.GotoStatement:
-    case lua.SyntaxKind.LabelStatement:
-    case lua.SyntaxKind.BreakStatement:
-    case lua.SyntaxKind.ContinueStatement:
-      break
-  }
-}
-
-function walkBlockIds(block: { statements: lua.Statement[] }, cb: IdentifierCallback): void {
-  for (const stmt of block.statements) {
-    walkStatementIds(stmt, cb)
-  }
-}
-
 /** Walk all Identifier nodes in a File. Callback may mutate id.text. */
 export function walkIdentifiers(file: lua.File, cb: IdentifierCallback): void {
-  walkBlockIds(file, cb)
+  walkBlock(file, { identifier: cb })
 }
 
 /** Check if an expression tree contains an Identifier with the given name. */

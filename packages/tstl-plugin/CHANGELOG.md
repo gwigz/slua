@@ -1,5 +1,11 @@
 # @gwigz/slua-tstl-plugin
 
+## 1.13.1
+
+### Patch Changes
+
+- [#222](https://github.com/gwigz/slua/pull/222) [`875ac74`](https://github.com/gwigz/slua/commit/875ac7433e60917acbbb2b6bda02b2b50bc1ed63) Thanks [@gwigz](https://github.com/gwigz)! - Use the same Lua syntax tree traversal for identifier shortening and expression transforms, preserving the order in which names are assigned.
+
 ## 1.13.0
 
 ### Minor Changes

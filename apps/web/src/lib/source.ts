@@ -1,9 +1,11 @@
-import { docs } from "collections/server"
+import { defineDocs } from "fumadocs-mdx/macro"
 import { type InferPageType, loader } from "fumadocs-core/source"
 import { createElement } from "react"
 import * as LucideIcons from "lucide-react"
 
 // See https://fumadocs.dev/docs/headless/source-api for more info
+const docs = defineDocs({ docs: { async: false } })
+
 export const source = loader({
   baseUrl: "/docs",
   source: docs.toFumadocsSource(),

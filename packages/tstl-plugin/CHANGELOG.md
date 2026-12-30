@@ -1,5 +1,15 @@
 # @gwigz/slua-tstl-plugin
 
+## 1.13.1
+
+### Patch Changes
+
+- [`52af394`](https://github.com/gwigz/slua/commit/52af394449667d2e833e60c0b1b400cbc2eaf50c) Thanks [@gwigz](https://github.com/gwigz)! - Validate tagged JSON keys and values, restore testing globals on teardown, and preserve variable bindings, callbacks and exports during compilation. Correct generated API types and improve viewer request handling and log streaming.
+
+- [#222](https://github.com/gwigz/slua/pull/222) [`875ac74`](https://github.com/gwigz/slua/commit/875ac7433e60917acbbb2b6bda02b2b50bc1ed63) Thanks [@gwigz](https://github.com/gwigz)! - Use the same Lua syntax tree traversal for identifier shortening and expression transforms, preserving the order in which names are assigned.
+- Updated dependencies [[`52af394`](https://github.com/gwigz/slua/commit/52af394449667d2e833e60c0b1b400cbc2eaf50c)]:
+  - @gwigz/slua-types@1.7.1
+
 ## 1.13.0
 
 ### Minor Changes

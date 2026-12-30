@@ -1,5 +1,11 @@
 # @gwigz/slua-viewer-client
 
+## 0.2.3
+
+### Patch Changes
+
+- [`52af394`](https://github.com/gwigz/slua/commit/52af394449667d2e833e60c0b1b400cbc2eaf50c) Thanks [@gwigz](https://github.com/gwigz)! - Validate tagged JSON keys and values, restore testing globals on teardown, and preserve variable bindings, callbacks and exports during compilation. Correct generated API types and improve viewer request handling and log streaming.
+
 ## 0.2.2
 
 ### Patch Changes

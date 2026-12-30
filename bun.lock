@@ -5,18 +5,18 @@
     "": {
       "name": "@gwigz/slua",
       "dependencies": {
-        "@gwigz/tstl-bundle-flatten": "^1.4.5",
+        "@gwigz/tstl-bundle-flatten": "^1.5.0",
         "@typescript-to-lua/language-extensions": "^1.19.0",
         "typescript-to-lua": "^1.37.6",
       },
       "devDependencies": {
         "@changesets/changelog-github": "^2.0.1",
         "@changesets/cli": "^3.2.0",
-        "@stylistic/eslint-plugin": "^6.1.1",
+        "@stylistic/eslint-plugin": "^6.1.2",
         "@types/bun": "^1.5.0",
         "husky": "^9.1.7",
         "oxfmt": "^0.84.0",
-        "oxlint": "^1.99.0",
+        "oxlint": "^1.100.0",
         "rollup": "^5.2.1",
         "typescript": "6.0.3",
       },
@@ -120,15 +120,15 @@
     },
     "packages/json": {
       "name": "@gwigz/slua-json",
-      "version": "0.0.3",
+      "version": "0.0.4",
     },
     "packages/modules": {
       "name": "@gwigz/slua-modules",
-      "version": "0.7.1",
+      "version": "0.7.2",
       "bin": "dist/index.js",
       "dependencies": {
         "@clack/prompts": "^1.2.0",
-        "@gwigz/slua-types": "^1.7.0",
+        "@gwigz/slua-types": "^1.7.1",
         "picocolors": "^1.1.1",
       },
       "devDependencies": {
@@ -155,9 +155,9 @@
     },
     "packages/tstl-plugin": {
       "name": "@gwigz/slua-tstl-plugin",
-      "version": "1.13.0",
+      "version": "1.13.1",
       "dependencies": {
-        "@gwigz/slua-types": "^1.7.0",
+        "@gwigz/slua-types": "^1.7.1",
         "typescript-to-lua": "^1.36.0",
       },
       "devDependencies": {
@@ -173,14 +173,14 @@
     },
     "packages/types": {
       "name": "@gwigz/slua-types",
-      "version": "1.7.0",
+      "version": "1.7.1",
       "peerDependencies": {
         "@typescript-to-lua/language-extensions": "^1.0.0",
       },
     },
     "packages/viewer-client": {
       "name": "@gwigz/slua-viewer-client",
-      "version": "0.2.2",
+      "version": "0.2.3",
       "bin": {
         "slua-viewer": "dist/cli/index.js",
       },

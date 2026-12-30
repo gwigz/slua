@@ -24,18 +24,18 @@
     "prepare": "husky"
   },
   "dependencies": {
-    "@gwigz/tstl-bundle-flatten": "^1.4.5",
+    "@gwigz/tstl-bundle-flatten": "^1.5.0",
     "@typescript-to-lua/language-extensions": "^1.19.0",
     "typescript-to-lua": "^1.37.6"
   },
   "devDependencies": {
     "@changesets/changelog-github": "^2.0.1",
     "@changesets/cli": "^3.2.0",
-    "@stylistic/eslint-plugin": "^6.1.1",
+    "@stylistic/eslint-plugin": "^6.1.2",
     "@types/bun": "^1.5.0",
     "husky": "^9.1.7",
     "oxfmt": "^0.84.0",
-    "oxlint": "^1.99.0",
+    "oxlint": "^1.100.0",
     "rollup": "^5.2.1",
     "typescript": "6.0.3"
   }

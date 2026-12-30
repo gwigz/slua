@@ -17,8 +17,7 @@
     "incremental": true,
     "paths": {
       "*": ["./*"],
-      "~/*": ["./src/*"],
-      "collections/*": ["./.source/*"]
+      "~/*": ["./src/*"]
     },
     "plugins": [
       {

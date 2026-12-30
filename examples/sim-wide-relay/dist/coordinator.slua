@@ -112,10 +112,15 @@ local function __TS__ArrayMap(self, callbackfn, thisArg)
 	return result
 end
 
+local function __TS__CountVarargs(...)
+	return select("#", ...)
+end
+
 local function __TS__ObjectAssign(target, ...)
 	local sources = { ... }
+	local n = __TS__CountVarargs(...)
 
-	for i = 1, #sources do
+	for i = 1, n do
 		local source = sources[i]
 
 		if type(source) == "table" then
@@ -371,7 +376,23 @@ local function verify(text, nonce, window)
 	return nil
 end
 
-local totalListeners, poolSize, assignedListeners, freeListeners
+-- Lua Library inline imports
+local function __TS__ArrayFilter(self, callbackfn, thisArg)
+	local result = {}
+	local len = 0
+
+	for i = 1, #self do
+		if callbackfn(thisArg, self[i], i - 1, self) then
+			len += 1
+			result[len] = self[i]
+		end
+	end
+
+	return result
+end
+
+-- End of Lua Library inline imports
+local totalListeners, poolSize, assignedListeners, pendingListeners, freeListeners
 
 local function rezBatched(count)
 	local pos = ll.GetPos()
@@ -406,6 +427,10 @@ local function rezBatched(count)
 	rezBatch()
 end
 
+local function probeListener(listener)
+	ll.RegionSayTo(listener, config.PRIVATE_CHANNEL, sign("PING", config.SIGN_NONCE, config.SIGN_WINDOW))
+end
+
 local function writeAssignment(avatar, listener)
 	ll.LinksetDataWrite("l:" .. tostring(listener), tostring(avatar))
 
@@ -414,7 +439,9 @@ end
 
 local function assignListener(avatar)
 	if #freeListeners == 0 then
-		ll.Say(DEBUG_CHANNEL, "Pool exhausted, no listener for " .. ll.Key2Name(avatar))
+		if #pendingListeners == 0 then
+			ll.Say(DEBUG_CHANNEL, "Pool exhausted, no listener for " .. ll.Key2Name(avatar))
+		end
 
 		return
 	end
@@ -441,7 +468,7 @@ local function assignListener(avatar)
 end
 
 local function ensureBuffer()
-	local needed = config.POOL_BUFFER - #freeListeners
+	local needed = config.POOL_BUFFER - #freeListeners - #pendingListeners
 
 	if needed > 0 then
 		local room = poolSize - totalListeners()
@@ -464,13 +491,13 @@ local function assignedCount()
 end
 
 function totalListeners()
-	return assignedCount() + #freeListeners
+	return assignedCount() + #freeListeners + #pendingListeners
 end
 
 local function updateDiagnostics()
 	local assigned = assignedCount()
 	local free = #freeListeners
-	local total = assigned + free
+	local total = assigned + free + #pendingListeners
 	local text = "Sim-Wide Chat\n—\nPool: "
 		.. total
 		.. "/"
@@ -486,6 +513,10 @@ end
 
 poolSize = tonumber(ll.GetEnv("agent_limit"))
 assignedListeners = {}
+pendingListeners = {}
+
+local privateHandle
+
 freeListeners = {}
 
 --- Tracked timers so we can cancel them on pool restart
@@ -500,7 +531,24 @@ local function cancelActiveTimers()
 end
 
 LLEvents:on("object_rez", function(rezzedId)
-	freeListeners[#freeListeners + 1] = rezzedId
+	pendingListeners[#pendingListeners + 1] = rezzedId
+	probeListener(rezzedId)
+end)
+
+LLEvents:on("listen", function(channel, _name, id, text)
+	if channel ~= config.PRIVATE_CHANNEL or #pendingListeners == 0 then
+		return
+	end
+
+	local index = (table.find(pendingListeners, id) or 0) - 1
+
+	if index == -1 or verify(text, config.SIGN_NONCE, config.SIGN_WINDOW) ~= "READY" then
+		return
+	end
+
+	pendingListeners[index + 1] = pendingListeners[#pendingListeners]
+	table.remove(pendingListeners)
+	freeListeners[#freeListeners + 1] = id
 end)
 
 local function clearAssignment(avatarKey, listener)
@@ -509,6 +557,10 @@ local function clearAssignment(avatarKey, listener)
 end
 
 local function pollAgents()
+	for ____, listener in ipairs(pendingListeners) do
+		probeListener(listener)
+	end
+
 	local agents = ll.GetAgentList(AGENT_LIST_REGION, {})
 	local agentKeys = {}
 
@@ -543,28 +595,32 @@ end
 
 local function verifyListeners()
 	local rezCount = 0
-	local remaining = {}
 
-	for ____, listener in ipairs(freeListeners) do
+	local function stillPresent(listener)
 		local pos = table.unpack(ll.GetObjectDetails(listener, { OBJECT_POS }), 1, 1)
 
-		if pos then
-			remaining[#remaining + 1] = listener
-		else
+		if not pos then
 			rezCount += 1
+
+			return false
 		end
+
+		return true
 	end
 
-	freeListeners = remaining
+	pendingListeners = __TS__ArrayFilter(pendingListeners, function(____, listener)
+		return stillPresent(listener)
+	end)
+	freeListeners = __TS__ArrayFilter(freeListeners, function(____, listener)
+		return stillPresent(listener)
+	end)
 
 	for key in pairs(assignedListeners) do
 		local listener = assignedListeners[key]
-		local listenerPos = table.unpack(ll.GetObjectDetails(listener, { OBJECT_POS }), 1, 1)
 
-		if not listenerPos then
+		if not stillPresent(listener) then
 			clearAssignment(key, listener)
 			assignedListeners[key] = nil
-			rezCount += 1
 		end
 	end
 
@@ -596,6 +652,13 @@ local function startPool()
 	end
 
 	freeListeners = {}
+	pendingListeners = {}
+
+	if privateHandle ~= nil then
+		ll.ListenRemove(privateHandle)
+	end
+
+	privateHandle = ll.Listen(config.PRIVATE_CHANNEL, "", NULL_KEY, "")
 
 	local initialPool = config.POOL_BUFFER
 
@@ -608,7 +671,7 @@ local function startPool()
 	rezBatched(initialPool)
 
 	local function rezCheck()
-		if #freeListeners < initialPool then
+		if #pendingListeners + #freeListeners < initialPool then
 			return
 		end
 

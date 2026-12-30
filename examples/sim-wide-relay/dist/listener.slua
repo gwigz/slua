@@ -104,10 +104,15 @@ local function __TS__ArrayMap(self, callbackfn, thisArg)
 	return result
 end
 
+local function __TS__CountVarargs(...)
+	return select("#", ...)
+end
+
 local function __TS__ObjectAssign(target, ...)
 	local sources = { ... }
+	local n = __TS__CountVarargs(...)
 
-	for i = 1, #sources do
+	for i = 1, n do
 		local source = sources[i]
 
 		if type(source) == "table" then
@@ -366,6 +371,12 @@ end
 local assignAvatar, unassignAvatar, startFollowTimer, stopFollowTimer, followAvatar, returnToObject, handleRelayedMessage, assignedAvatar, coordinatorId, hearHandle, commandHandle, followTimer, lastPosition, recentMessages, recentCount
 
 local function handlePrivateMessage(senderId, text)
+	if text == "PING" then
+		ll.RegionSayTo(senderId, config.PRIVATE_CHANNEL, sign("READY", config.SIGN_NONCE, config.SIGN_WINDOW))
+
+		return
+	end
+
 	if string.sub(text, 1, 6) == "RELAY|" then
 		handleRelayedMessage(text)
 
@@ -493,7 +504,9 @@ function returnToObject(objectId)
 end
 
 function handleRelayedMessage(text)
-	if not assignedAvatar then
+	local recipient = assignedAvatar
+
+	if not recipient then
 		return
 	end
 
@@ -502,7 +515,7 @@ function handleRelayedMessage(text)
 	local hash = speakerId .. "|" .. message
 
 	LLTimers:once(config.RELAY_DELAY, function()
-		if not assignedAvatar then
+		if assignedAvatar ~= recipient then
 			return
 		end
 
@@ -522,7 +535,7 @@ function handleRelayedMessage(text)
 			config.PRIVATE_CHANNEL,
 
 			sign(
-				"SAY|" .. tostring(assignedAvatar) .. "|" .. speakerId .. "|" .. message,
+				"SAY|" .. tostring(recipient) .. "|" .. speakerId .. "|" .. message,
 				config.SIGN_NONCE,
 				config.SIGN_WINDOW
 			)

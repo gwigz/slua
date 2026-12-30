@@ -212,8 +212,8 @@ function verifyListeners() {
     return true
   }
 
-  pendingListeners = pendingListeners.filter(stillPresent)
-  freeListeners = freeListeners.filter(stillPresent)
+  pendingListeners = pendingListeners.filter((listener) => stillPresent(listener))
+  freeListeners = freeListeners.filter((listener) => stillPresent(listener))
 
   // Check assigned listeners
   for (const key in assignedListeners) {

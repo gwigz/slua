@@ -93,10 +93,15 @@ local function __TS__ArrayMap(self, callbackfn, thisArg)
 	return result
 end
 
+local function __TS__CountVarargs(...)
+	return select("#", ...)
+end
+
 local function __TS__ObjectAssign(target, ...)
 	local sources = { ... }
+	local n = __TS__CountVarargs(...)
 
-	for i = 1, #sources do
+	for i = 1, n do
 		local source = sources[i]
 
 		if type(source) == "table" then

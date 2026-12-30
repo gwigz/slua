@@ -103,10 +103,15 @@ local function __TS__ArrayMap(self, callbackfn, thisArg)
 	return result
 end
 
+local function __TS__CountVarargs(...)
+	return select("#", ...)
+end
+
 local function __TS__ObjectAssign(target, ...)
 	local sources = { ... }
+	local n = __TS__CountVarargs(...)
 
-	for i = 1, #sources do
+	for i = 1, n do
 		local source = sources[i]
 
 		if type(source) == "table" then
@@ -407,12 +412,12 @@ local function extractKey(input)
 end
 
 --- Parse the argument from a command, trying each alias prefix
-local function parseCommandArg(cmd, text, ...)
+local function parseCommandArg(cmd, ...)
 	local aliases = { ... }
 
 	for ____, alias in ipairs(aliases) do
 		if string.find(cmd, alias .. " ", 1, true) == 1 then
-			return extractKey(ll.StringTrim(string.sub(text, #alias + 1 + 1), STRING_TRIM))
+			return extractKey(ll.StringTrim(string.sub(cmd, #alias + 1 + 1), STRING_TRIM))
 		end
 	end
 
@@ -440,7 +445,7 @@ local function getBlockList(avatarKey)
 		return {}
 	end
 
-	return string.split(data, ",")
+	return string.split(ll.ToLower(data), ",")
 end
 
 local function setBlockList(avatarKey, list)
@@ -498,7 +503,7 @@ local function handleCommand(avatarId, text)
 		return
 	end
 
-	local blockTarget = parseCommandArg(cmd, text, "mute", "block")
+	local blockTarget = parseCommandArg(cmd, "mute", "block")
 
 	if blockTarget ~= nil then
 		if #blockTarget ~= 36 then
@@ -535,7 +540,7 @@ local function handleCommand(avatarId, text)
 		return
 	end
 
-	local unblockTarget = parseCommandArg(cmd, text, "unmute", "unblock")
+	local unblockTarget = parseCommandArg(cmd, "unmute", "unblock")
 
 	if unblockTarget ~= nil then
 		local blocks = getBlockList(avatarKey)
@@ -613,7 +618,7 @@ local function relayToOutOfRange(speakerId, message)
 
 		local blockData = ll.LinksetDataRead("b:" .. agentKey)
 
-		if blockData ~= "" and string.find(blockData, speakerKey, 1, true) ~= nil then
+		if blockData ~= "" and string.find(ll.ToLower(blockData), speakerKey, 1, true) ~= nil then
 			continue
 		end
 

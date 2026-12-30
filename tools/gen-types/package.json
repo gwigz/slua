@@ -9,6 +9,6 @@
   },
   "dependencies": {
     "js-yaml": "^5.2.1",
-    "ts-morph": "^28.0.0"
+    "ts-morph": "^29.1.1"
   }
 }
